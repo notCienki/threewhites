@@ -77,6 +77,11 @@ public extension Color {
         #endif
     }
 
+    init(hex: UInt32) {
+        let rgb = RGB(hex: hex)
+        self.init(red: rgb.r, green: rgb.g, blue: rgb.b)
+    }
+
     private static func resolved(_ token: TWColorToken, _ theme: TWTheme, highContrast: Bool) -> RGB {
         TWPalette.rgb(highContrast ? TWPalette.highContrastSubstitute(token) : token, theme)
     }

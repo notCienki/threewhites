@@ -7,6 +7,9 @@
     "Analiza zakończona" : {
       "extractionState" : "manual"
     },
+    "Brak rekordów" : {
+      "extractionState" : "manual"
+    },
     "Martwy ciąg" : {
       "extractionState" : "manual"
     },
