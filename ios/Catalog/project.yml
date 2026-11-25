@@ -10,7 +10,10 @@ targets:
   Catalog:
     type: application
     platform: iOS
-    sources: [Catalog]
+    sources:
+      - Catalog
+      - path: ../../design/icon/ThreeWhites.icon
+        buildPhase: resources
     dependencies:
       - package: ThreeWhitesDesign
         product: ThreeWhitesDesign
@@ -29,3 +32,4 @@ targets:
         SWIFT_VERSION: "6.0"
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: ThreeWhites
