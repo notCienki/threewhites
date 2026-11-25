@@ -1,0 +1,89 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Instrument+Serif:ital@0;1&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  .dirs{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px;margin-top:20px}
+  .dir{cursor:pointer;border-radius:18px;padding:18px;border:2px solid transparent;transition:border-color .2s}
+  .dir.selected{border-color:#888}
+  .dir h3{margin:14px 4px 4px}
+  .dir p.d{margin:0 4px;font-size:14px;opacity:.8;line-height:1.45}
+  .phone{width:290px;height:610px;margin:0 auto;border-radius:44px;padding:14px;background:#e6e2d9;box-shadow:0 30px 60px -20px rgba(0,0,0,.4),0 0 0 1px rgba(0,0,0,.06)}
+  .screen{width:100%;height:100%;border-radius:32px;overflow:hidden;padding:46px 20px 20px;box-sizing:border-box;background:#F7F4EE;color:#17150F;font-family:"Instrument Sans",system-ui}
+  .tag{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#6B6357}
+  .lights{display:flex;gap:14px;justify-content:center;margin:16px 0 8px}
+  .l{width:24px;height:24px;border-radius:50%;background:#E9E3D8;box-shadow:inset 0 0 0 1px #CBC1AF;animation:ign 4.2s infinite}
+  .l:nth-child(2){animation-delay:.35s}.l:nth-child(3){animation-delay:.7s}
+  @keyframes ign{0%,8%{background:#E9E3D8}14%,82%{background:#fff;box-shadow:inset 0 0 0 1px #CBC1AF,0 0 20px 4px rgba(190,160,110,.45)}92%,100%{background:#E9E3D8}}
+  .center{text-align:center}
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 10px;border-radius:99px;background:#EFEAE1}
+  .chip i{width:8px;height:8px;border-radius:50%;display:inline-block}
+  .row{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;padding:7px 0;border-bottom:1px solid #EBE4D8}
+  .reps{display:flex;align-items:flex-end;gap:7px;height:58px;margin:14px 2px 4px}
+  .reps div{flex:1;border-radius:4px 4px 2px 2px}
+  .reps-l{display:flex;justify-content:space-between;font-size:10px;color:#6B6357;margin:0 2px}
+  .pr{display:flex;align-items:center;gap:12px;margin-top:14px;border-radius:16px;padding:12px}
+  .plate{width:46px;height:46px;border-radius:50%;flex:none}
+  .serif{font-family:"Instrument Serif"}
+  .cond{font-family:"Barlow Condensed"}
+  .sw{display:flex;gap:6px;margin:12px 4px 0}.sw span{width:26px;height:26px;border-radius:7px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+  :root{--red:#C8323F;--blue:#2B4F8F;--yellow:#E3B53B;--green:#3C7F55}
+</style>
+
+<h2>B + C: trzy sposoby połączenia</h2>
+<p class="subtitle">Wszystkie mają ciepłe, jasne tło z C i kolory talerzy IPF z B (lekko przygaszone, żeby było elegancko, nie krzykliwie). Różnią się tym, jak mocno jest „sportowo”, a jak „premium”. Ciemny motyw zrobię do wybranego wariantu.</p>
+
+<div class="dirs">
+  <!-- H1 -->
+  <div class="dir" data-choice="h1" onclick="toggleSelect(this)">
+    <div class="phone"><div class="screen">
+      <div class="tag">Wyciskanie · dziś 18:42</div>
+      <div class="lights"><div class="l"></div><div class="l"></div><div class="l"></div></div>
+      <div class="center"><span class="serif" style="font-size:78px;line-height:.85">0.35</span><span class="serif" style="font-style:italic;font-size:22px;color:#6B6357;margin-left:4px">m/s</span></div>
+      <div class="center" style="margin-top:10px"><span class="chip"><i style="background:var(--red)"></i>120 kg × 1</span></div>
+      <div class="reps"><div style="height:100%;background:var(--blue)"></div><div style="height:86%;background:var(--blue)"></div><div style="height:74%;background:var(--blue)"></div><div style="height:58%;background:var(--yellow)"></div><div style="height:30%;background:var(--red)"></div></div>
+      <div class="reps-l"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
+      <div class="row"><span>Zakres ruchu</span><span class="serif" style="font-size:20px">41 cm</span></div>
+      <div class="row"><span>Pauza na klatce</span><span class="serif" style="font-size:20px">0.62 s</span></div>
+      <div class="pr" style="border:1px solid #E4DCCD"><div class="plate" style="background:radial-gradient(circle,#F7F4EE 0 16%,var(--red) 17% 100%)"></div><div><div class="tag">Nowy rekord</div><div class="serif" style="font-size:20px;font-style:italic">Wyciskanie, 120 kg</div></div></div>
+    </div></div>
+    <h3>H1 · Więcej C (premium)</h3>
+    <p class="d">Szeryfowe cyfry i spokój z C; kolory talerzy tylko tam, gdzie niosą znaczenie: rekord w kolorze talerza, słupki prędkości przechodzące z niebieskiego w czerwony, gdy seria robi się ciężka.</p>
+    <div class="sw"><span style="background:#F7F4EE"></span><span style="background:#17150F"></span><span style="background:#C8323F"></span><span style="background:#2B4F8F"></span><span style="background:#E3B53B"></span><span style="background:#3C7F55"></span></div>
+  </div>
+
+  <!-- H2 -->
+  <div class="dir" data-choice="h2" onclick="toggleSelect(this)">
+    <div class="phone"><div class="screen">
+      <div class="tag">Wyciskanie · dziś 18:42</div>
+      <div class="lights"><div class="l"></div><div class="l"></div><div class="l"></div></div>
+      <div class="center"><span class="cond" style="font-size:76px;font-weight:700;line-height:.85">0.35</span><span class="cond" style="font-size:22px;font-weight:600;color:#6B6357;margin-left:4px">M/S</span></div>
+      <div class="center" style="margin-top:10px"><span class="chip"><i style="background:var(--red)"></i>120 kg × 1</span></div>
+      <div class="reps"><div style="height:100%;background:var(--blue)"></div><div style="height:86%;background:var(--blue)"></div><div style="height:74%;background:var(--blue)"></div><div style="height:58%;background:var(--yellow)"></div><div style="height:30%;background:var(--red)"></div></div>
+      <div class="reps-l"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
+      <div class="row"><span>Zakres ruchu</span><span class="cond" style="font-size:21px;font-weight:600">41 CM</span></div>
+      <div class="row"><span>Pauza na klatce</span><span class="cond" style="font-size:21px;font-weight:600">0.62 S</span></div>
+      <div class="pr" style="background:#17150F;color:#F7F4EE"><div class="plate" style="background:radial-gradient(circle,#17150F 0 16%,var(--red) 17% 100%)"></div><div><div class="tag" style="color:#B5AC9D">Nowy rekord</div><div class="serif" style="font-size:20px;font-style:italic">Wyciskanie, 120 kg</div></div></div>
+    </div></div>
+    <h3>H2 · Więcej B (sport)</h3>
+    <p class="d">Ciepłe tło z C, ale cyfry wąskie i mocne jak tablica na zawodach. Szeryf pojawia się tylko w „uroczystych” momentach — przy rekordzie. Najbardziej energiczne z trzech.</p>
+    <div class="sw"><span style="background:#F7F4EE"></span><span style="background:#17150F"></span><span style="background:#C8323F"></span><span style="background:#2B4F8F"></span><span style="background:#E3B53B"></span><span style="background:#3C7F55"></span></div>
+  </div>
+
+  <!-- H3 -->
+  <div class="dir" data-choice="h3" onclick="toggleSelect(this)">
+    <div class="phone"><div class="screen">
+      <div class="serif" style="font-size:28px;line-height:1">Wyciskanie</div>
+      <div class="tag" style="margin-top:4px">dziś 18:42 · 120 kg × 1</div>
+      <div class="lights" style="justify-content:flex-start;margin:16px 0 6px"><div class="l"></div><div class="l"></div><div class="l"></div></div>
+      <div><span class="cond" style="font-size:80px;font-weight:600;line-height:.85">0.35</span><span class="cond" style="font-size:22px;font-weight:500;color:#6B6357;margin-left:4px">M/S</span></div>
+      <div style="height:4px;display:flex;gap:3px;margin:14px 0 6px"><i style="flex:5;background:var(--red);border-radius:2px"></i><i style="flex:4;background:var(--blue);border-radius:2px"></i><i style="flex:3;background:var(--yellow);border-radius:2px"></i><i style="flex:2;background:var(--green);border-radius:2px"></i></div>
+      <div class="tag">120 kg = 2×25 · 2×20 · 2×15 · 2×10 + gryf</div>
+      <div class="row" style="margin-top:10px"><span>Zakres ruchu</span><span class="cond" style="font-size:21px;font-weight:600">41 CM</span></div>
+      <div class="row"><span>Pauza na klatce</span><span class="cond" style="font-size:21px;font-weight:600">0.62 S</span></div>
+      <div class="row"><span>Zacięcie</span><span class="cond" style="font-size:21px;font-weight:600">14 CM</span></div>
+      <div class="pr" style="background:#EFEAE1"><div class="plate" style="background:radial-gradient(circle,#EFEAE1 0 16%,var(--red) 17% 100%)"></div><div><div class="tag">Nowy rekord</div><div class="serif" style="font-size:20px">Wyciskanie, 120 kg</div></div></div>
+    </div></div>
+    <h3>H3 · Pół na pół (redakcyjnie)</h3>
+    <p class="d">Nagłówki szeryfowe jak w magazynie, cyfry sportowe, układ wyrównany do lewej. Kolory talerzy pokazują dosłownie, co było na gryfie. Najbardziej „autorskie”, ale też najwięcej się dzieje.</p>
+    <div class="sw"><span style="background:#F7F4EE"></span><span style="background:#17150F"></span><span style="background:#C8323F"></span><span style="background:#2B4F8F"></span><span style="background:#E3B53B"></span><span style="background:#3C7F55"></span></div>
+  </div>
+</div>

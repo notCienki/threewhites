@@ -1,0 +1,65 @@
+<style>
+  .icons{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:22px;margin-top:18px}
+  .opt{cursor:pointer;border:2px solid transparent;border-radius:18px;padding:16px;text-align:center}
+  .opt.selected{border-color:#888}
+  .opt h3{margin:12px 0 4px}
+  .opt p{margin:0;font-size:13px;opacity:.8;line-height:1.45}
+  .sizes{display:flex;gap:14px;align-items:flex-end;justify-content:center}
+  .home{margin-top:30px;border-radius:26px;padding:26px;background:linear-gradient(160deg,#5b6b7a,#2d3640 60%,#1c2228);display:flex;gap:26px;flex-wrap:wrap;justify-content:center}
+  .home.light{background:linear-gradient(160deg,#e9e4da,#cfd6de)}
+  .home.light .app{color:#222}
+  .app{width:64px;text-align:center;font:500 11px -apple-system,system-ui;color:#fff}
+  .app svg{display:block;margin:0 auto 5px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))}
+</style>
+
+<h2>Ikona 2A — bez kropek, z grawerem po krawędzi</h2>
+<p class="subtitle">Jak na prawdziwych talerzach zawodniczych: napis biegnie po obwodzie. W małym rozmiarze staje się fakturą, z bliska go widać. Trzy wersje.</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <clipPath id="sq" clipPathUnits="userSpaceOnUse"><rect width="100" height="100" rx="22.4" ry="22.4"/></clipPath>
+    <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#28241D"/><stop offset="1" stop-color="#110F0B"/></linearGradient>
+    <radialGradient id="face" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E7E1D6"/></radialGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F0EEEA"/><stop offset=".5" stop-color="#A6A299"/><stop offset="1" stop-color="#85817A"/></linearGradient>
+    <!-- łuk po obwodzie talerza (środek 58,60; promień napisu 40) -->
+    <path id="arc" d="M 18 60 A 40 40 0 1 1 98 60 A 40 40 0 1 1 18 60"/>
+
+    <g id="base"><rect width="100" height="100" fill="url(#ink)"/>
+      <circle cx="58" cy="60" r="52" fill="url(#face)"/>
+      <circle cx="58" cy="60" r="46" fill="none" stroke="#DDD5C7" stroke-width=".9"/>
+      <circle cx="58" cy="60" r="33" fill="none" stroke="#E2DBCE" stroke-width=".7"/>
+      <circle cx="58" cy="60" r="15" fill="url(#steel)"/><circle cx="58" cy="60" r="7" fill="#110F0B"/></g>
+
+    <g id="clean"><use href="#base"/></g>
+    <g id="txt"><use href="#base"/>
+      <text font-family="-apple-system,system-ui" font-size="6.2" font-weight="700" letter-spacing="1.6" fill="#B3A995"><textPath href="#arc" startOffset="3%">THREEWHITES · CALIBRATED · THREEWHITES</textPath></text></g>
+    <g id="dots"><use href="#base"/>
+      <text font-family="-apple-system,system-ui" font-size="6.2" font-weight="700" letter-spacing="1.6" fill="#B3A995"><textPath href="#arc" startOffset="6%">THREE ●●● WHITES</textPath></text></g>
+  </defs>
+</svg>
+
+<div class="icons">
+  <div class="opt" data-choice="2A-czysty" onclick="toggleSelect(this)">
+    <div class="sizes"><svg width="170" height="170" viewBox="0 0 100 100"><g clip-path="url(#sq)"><use href="#clean"/></g></svg><svg width="60" height="60" viewBox="0 0 100 100"><g clip-path="url(#sq)"><use href="#clean"/></g></svg></div>
+    <h3>Czysty</h3><p>Sam talerz, bez napisu i kropek. Najspokojniejszy, ale najmniej „nasz”.</p>
+  </div>
+  <div class="opt" data-choice="2A-napis" onclick="toggleSelect(this)">
+    <div class="sizes"><svg width="170" height="170" viewBox="0 0 100 100"><g clip-path="url(#sq)"><use href="#txt"/></g></svg><svg width="60" height="60" viewBox="0 0 100 100"><g clip-path="url(#sq)"><use href="#txt"/></g></svg></div>
+    <h3>Grawer „THREEWHITES”</h3><p>Nazwa po obwodzie jak na talerzu zawodniczym. Autentyczne, „sprzętowe”.</p>
+  </div>
+  <div class="opt" data-choice="2A-napis-kropki" onclick="toggleSelect(this)">
+    <div class="sizes"><svg width="170" height="170" viewBox="0 0 100 100"><g clip-path="url(#sq)"><use href="#dots"/></g></svg><svg width="60" height="60" viewBox="0 0 100 100"><g clip-path="url(#sq)"><use href="#dots"/></g></svg></div>
+    <h3>„THREE ●●● WHITES”</h3><p>Grawer z trzema światłami jako separatorem — podpis marki zostaje, ale schowany w napisie.</p>
+  </div>
+</div>
+
+<div class="home">
+  <div class="app"><svg width="60" height="60" viewBox="0 0 100 100"><g clip-path="url(#sq)"><use href="#clean"/></g></svg>czysty</div>
+  <div class="app"><svg width="60" height="60" viewBox="0 0 100 100"><g clip-path="url(#sq)"><use href="#txt"/></g></svg>napis</div>
+  <div class="app"><svg width="60" height="60" viewBox="0 0 100 100"><g clip-path="url(#sq)"><use href="#dots"/></g></svg>●●●</div>
+</div>
+<div class="home light">
+  <div class="app"><svg width="60" height="60" viewBox="0 0 100 100"><g clip-path="url(#sq)"><use href="#clean"/></g></svg>czysty</div>
+  <div class="app"><svg width="60" height="60" viewBox="0 0 100 100"><g clip-path="url(#sq)"><use href="#txt"/></g></svg>napis</div>
+  <div class="app"><svg width="60" height="60" viewBox="0 0 100 100"><g clip-path="url(#sq)"><use href="#dots"/></g></svg>●●●</div>
+</div>

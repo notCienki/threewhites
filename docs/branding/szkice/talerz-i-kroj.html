@@ -1,0 +1,99 @@
+<style>
+  :root{--bg:#F7F4EE;--ink:#17150F;--mute:#6B6357;--line:#E6DFD2}
+  .wrap{background:var(--bg);color:var(--ink);border-radius:18px;padding:22px;margin-top:14px;font-family:-apple-system,system-ui}
+  .row{display:flex;gap:34px;flex-wrap:wrap;align-items:center}
+  .why{max-width:460px;font-size:14px;line-height:1.55}
+  .why b{font-weight:600}
+  .cap{font-size:13px;color:var(--mute);text-align:center;margin-top:8px}
+  .reveal{animation:rv 5s infinite}
+  @keyframes rv{0%{opacity:0;transform:scale(.82)}12%{opacity:1;transform:scale(1.03)}20%,85%{opacity:1;transform:scale(1)}100%{opacity:1}}
+  .flash{animation:fl 5s infinite;opacity:0}
+  @keyframes fl{0%{opacity:0}8%{opacity:.85}26%{opacity:0}100%{opacity:0}}
+  .rack{display:flex;gap:10px;align-items:flex-end;margin-top:10px}
+  .opt{cursor:pointer;border:2px solid transparent;border-radius:14px;padding:6px}
+  .opt.selected{border-color:#888}
+  img.fonts{width:100%;max-width:1090px;border-radius:14px;display:block;margin-top:12px}
+</style>
+
+<h2>Talerz rekordu i krój — moja propozycja</h2>
+<p class="subtitle">Co moim zdaniem było nie tak i jak to poprawiłem. Napisz w terminalu, czy idziemy w tę stronę.</p>
+
+<h3>1. Talerz: co było nie tak</h3>
+<div class="wrap">
+  <div class="row">
+    <div class="why">
+      <b>Wyglądał jak biały guzik, nie jak talerz.</b> Brakowało mu „anatomii” prawdziwego talerza zawodniczego: wyraźnej krawędzi, stalowej tulei w środku i napisów biegnących po obwodzie.<br><br>
+      <b>Żółtawa poświata była cały czas.</b> To wygląda tanio („AI glow”). Lepiej: chłodne, czyste światło <i>tylko w momencie wybicia</i> rekordu — błysk jak zapalenie świateł sędziowskich — a potem spokojny, matowy przedmiot.<br><br>
+      <b>Poprawiona wersja</b> (obok, animuje się jak przy wybiciu rekordu): matowa biel, cienka wypukła krawędź, szczotkowana stalowa tuleja, grawer po łuku i trzy małe światła wybite u góry — podpis ThreeWhites.
+    </div>
+    <div>
+      <svg width="230" height="230" viewBox="0 0 230 230">
+        <defs>
+          <radialGradient id="face" cx="45%" cy="35%" r="75%"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#ECE8E0"/></radialGradient>
+          <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#D8D2C6"/></linearGradient>
+          <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E9E7E3"/><stop offset=".45" stop-color="#A9A59D"/><stop offset=".55" stop-color="#CFCBC4"/><stop offset="1" stop-color="#8E8A82"/></linearGradient>
+          <radialGradient id="flash" r="50%"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+          <path id="arcTop" d="M 40 115 A 75 75 0 0 1 190 115"/>
+          <path id="arcBot" d="M 46 115 A 69 69 0 0 0 184 115"/>
+        </defs>
+        <circle class="flash" cx="115" cy="115" r="115" fill="url(#flash)"/>
+        <g class="reveal" style="transform-origin:115px 115px">
+          <circle cx="115" cy="117" r="100" fill="#000" opacity=".08"/>
+          <circle cx="115" cy="115" r="100" fill="url(#rim)"/>
+          <circle cx="115" cy="115" r="92" fill="url(#face)" stroke="#E2DCD0" stroke-width="1"/>
+          <circle cx="115" cy="115" r="58" fill="none" stroke="#E4DED3" stroke-width="1"/>
+          <text font-family="-apple-system,system-ui" font-size="13" font-weight="600" letter-spacing="3" fill="#8F877A" stretch="condensed"><textPath href="#arcTop" startOffset="50%" text-anchor="middle">WYCISKANIE · 120 KG</textPath></text>
+          <text font-family="-apple-system,system-ui" font-size="11" font-weight="500" letter-spacing="2.5" fill="#A39B8E"><textPath href="#arcBot" startOffset="50%" text-anchor="middle">14.03.2027 · REKORD</textPath></text>
+          <g fill="#FFFFFF" stroke="#CFC7B9" stroke-width="1"><circle cx="103" cy="66" r="4"/><circle cx="115" cy="66" r="4"/><circle cx="127" cy="66" r="4"/></g>
+          <circle cx="115" cy="115" r="30" fill="url(#steel)"/>
+          <circle cx="115" cy="115" r="25" fill="none" stroke="#7E7A73" stroke-width=".8" opacity=".6"/>
+          <circle cx="115" cy="115" r="14" fill="#F7F4EE" stroke="#9A968F" stroke-width="1.2"/>
+        </g>
+      </svg>
+      <div class="cap">wybicie rekordu (pętla animacji)</div>
+    </div>
+  </div>
+  <div style="margin-top:22px;font-size:14px;font-weight:600">Stojak rekordów w profilu — talerze z boku, jak na stojaku:</div>
+  <div class="rack">
+    <svg width="420" height="120" viewBox="0 0 420 120">
+      <rect x="0" y="58" width="420" height="4" rx="2" fill="#B9B3A8"/>
+      <g>
+        <rect x="30" y="10" width="16" height="100" rx="4" fill="#fff" stroke="#D8D1C4"/>
+        <rect x="52" y="14" width="16" height="92" rx="4" fill="#fff" stroke="#D8D1C4"/>
+        <rect x="74" y="18" width="16" height="84" rx="4" fill="#fff" stroke="#D8D1C4"/>
+        <rect x="96" y="24" width="14" height="72" rx="4" fill="#fff" stroke="#D8D1C4"/>
+      </g>
+      <text x="30" y="118" font-size="11" fill="#6B6357" font-family="-apple-system">Przysiad</text>
+      <g transform="translate(150 0)">
+        <rect x="30" y="10" width="16" height="100" rx="4" fill="#fff" stroke="#D8D1C4"/>
+        <rect x="52" y="16" width="16" height="88" rx="4" fill="#fff" stroke="#D8D1C4"/>
+        <rect x="74" y="22" width="14" height="76" rx="4" fill="#fff" stroke="#D8D1C4"/>
+        <text x="30" y="118" font-size="11" fill="#6B6357" font-family="-apple-system">Wyciskanie</text>
+      </g>
+      <g transform="translate(290 0)">
+        <rect x="30" y="10" width="16" height="100" rx="4" fill="#fff" stroke="#D8D1C4"/>
+        <rect x="52" y="12" width="16" height="96" rx="4" fill="#fff" stroke="#D8D1C4"/>
+        <rect x="74" y="16" width="16" height="88" rx="4" fill="#fff" stroke="#D8D1C4"/>
+        <rect x="96" y="20" width="16" height="80" rx="4" fill="#fff" stroke="#D8D1C4"/>
+        <rect x="118" y="26" width="14" height="68" rx="4" fill="#fff" stroke="#D8D1C4"/>
+        <text x="30" y="118" font-size="11" fill="#6B6357" font-family="-apple-system">Martwy ciąg</text>
+      </g>
+    </svg>
+  </div>
+  <div class="cap" style="text-align:left">Każdy rekord dokłada talerz. Stuknięcie w talerz pokazuje nagranie z tego boju.</div>
+</div>
+
+<h3 style="margin-top:30px">2. Krój: moja rekomendacja — SF Pro w wersji wąskiej</h3>
+<div class="wrap">
+  <div class="why" style="max-width:none">
+    Wąski sportowy kierunek jest dobry — cyfry jak na tablicy zawodów pasują do trójboju. Ale zamiast darmowego kroju z internetu (Barlow, którego używa mnóstwo stron) proponuję <b>SF Pro — systemowy krój Apple — w jego wąskich szerokościach</b> (Condensed / Compressed). Dlaczego:
+    <ul style="margin:8px 0 0 18px;padding:0">
+      <li><b>Jakość „jak u Apple”</b> — idealne odstępy, cyfry o równej szerokości (nie skaczą przy liczeniu prędkości na żywo), świetna czytelność.</li>
+      <li><b>Dostępność</b> — automatycznie skaluje się z ustawieniem rozmiaru tekstu w iPhonie. Jury Apple Design Awards bardzo na to patrzy.</li>
+      <li><b>Zero kosztów i licencji</b>, polskie znaki bez problemu.</li>
+      <li><b>Wyróżniamy się czym innym</b> — światłami, talerzem, kolorami i ruchem — a nie egzotycznym krojem.</li>
+    </ul>
+    Poniżej prawdziwy render z Twojego Maca (nie przybliżenie przeglądarki). Moja propozycja: <b>Condensed Light dla dużych liczb</b> (elegancko, jak w H1) i <b>Condensed Semibold dla wartości w wierszach</b>; zwykły SF Pro do tekstu.
+  </div>
+  <img class="fonts" src="/files/sf-widths.png" alt="Porównanie szerokości kroju SF Pro">
+</div>

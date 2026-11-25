@@ -1,0 +1,87 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Instrument+Serif&family=Instrument+Sans:wght@400;500;600&family=Geist:wght@200;300;400&family=Inter+Tight:wght@200;300;400&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#F7F4EE;--ink:#17150F;--mute:#6B6357;--line:#EBE4D8;--red:#C8323F;--blue:#2B4F8F;--yellow:#E3B53B}
+  .sec{margin:30px 0 8px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px;margin-top:14px}
+  .opt{cursor:pointer;border-radius:16px;padding:18px;background:var(--bg);color:var(--ink);border:2px solid transparent;font-family:"Instrument Sans",system-ui}
+  .opt.selected{border-color:#888}
+  .opt h4{margin:12px 0 2px;font-family:"Instrument Sans";font-size:15px}
+  .opt p{margin:0;font-size:13px;color:var(--mute);line-height:1.4}
+  .num{font-size:64px;line-height:.9}
+  .u{font-size:20px;color:var(--mute);margin-left:4px}
+  .r{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;padding:6px 0;border-bottom:1px solid var(--line)}
+  .explain{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start;background:var(--bg);color:var(--ink);border-radius:16px;padding:20px;font-family:"Instrument Sans"}
+  .bars{display:flex;align-items:flex-end;gap:10px;height:120px;width:260px}
+  .bars div{flex:1;border-radius:5px 5px 2px 2px;position:relative}
+  .bars span{position:absolute;top:-18px;left:0;right:0;text-align:center;font-size:11px;color:var(--mute)}
+  .lbl{display:flex;justify-content:space-between;width:260px;font-size:12px;color:var(--mute);margin-top:6px}
+  .key{font-size:14px;line-height:1.7}.key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px}
+  .pl{width:96px;height:96px;border-radius:50%;margin:4px auto 0;position:relative}
+  .pl .w{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:11px;letter-spacing:.08em}
+</style>
+
+<h2>H1 — dopracowanie</h2>
+<p class="subtitle">Trzy rzeczy: co znaczy wykres, krój cyfr i wygląd talerza rekordu. Kliknij to, co Ci pasuje w każdej sekcji.</p>
+
+<h3 class="sec">1. Wykres „1 2 3 4 5” — prędkość każdego powtórzenia w serii</h3>
+<div class="explain">
+  <div>
+    <div class="bars">
+      <div style="height:100%;background:var(--blue)"></div>
+      <div style="height:88%;background:var(--blue)"></div>
+      <div style="height:75%;background:var(--blue)"></div>
+      <div style="height:56%;background:var(--yellow)"></div>
+      <div style="height:34%;background:var(--red)"></div>
+    </div>
+    <div class="lbl"><span>0.52</span><span>0.46</span><span>0.39</span><span>0.29</span><span>0.18</span></div>
+    <div class="lbl"><span>powt. 1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
+  </div>
+  <div class="key" style="max-width:420px">
+    Każdy słupek to <b>jedno powtórzenie</b> (np. seria 100 kg × 5), wysokość = średnia prędkość gryfu. Widać, jak seria „siada”.<br>
+    <i style="background:var(--blue)"></i>szybko — dużo zapasu<br>
+    <i style="background:var(--yellow)"></i>robi się ciężko — ok. 2–3 powtórzenia w zapasie<br>
+    <i style="background:var(--red)"></i>blisko upadku — 0–1 w zapasie<br>
+    <span style="color:var(--mute);font-size:13px">Progi liczymy z <i>Twojego</i> profilu prędkości, nie z tabelki. (W poprzednim szkicu nad wykresem stało „120 kg × 1” — to był mój błąd, przy singlu byłby jeden słupek.)</span>
+  </div>
+</div>
+
+<h3 class="sec">2. Krój cyfr</h3>
+<div class="grid">
+  <div class="opt" data-choice="font-serif" onclick="toggleSelect(this)">
+    <div><span class="num" style="font-family:'Instrument Serif'">0.35</span><span class="u" style="font-family:'Instrument Serif';font-style:italic">m/s</span></div>
+    <div class="r"><span>Zakres ruchu</span><span style="font-family:'Instrument Serif';font-size:19px">41 cm</span></div>
+    <h4>Szeryfowy (obecny)</h4><p>Elegancki, „magazynowy”. Najbardziej wyróżniający.</p>
+  </div>
+  <div class="opt" data-choice="font-sf" onclick="toggleSelect(this)">
+    <div><span class="num" style="font-family:-apple-system,'SF Pro Display',system-ui;font-weight:200;letter-spacing:-.03em">0.35</span><span class="u" style="font-family:-apple-system,system-ui">m/s</span></div>
+    <div class="r"><span>Zakres ruchu</span><span style="font-family:-apple-system,system-ui;font-size:16px;font-weight:500">41 cm</span></div>
+    <h4>SF Pro (systemowy Apple)</h4><p>Najbardziej „natywny”, idealnie dopracowany, jak aplikacje Apple. Najmniej wyróżniający.</p>
+  </div>
+  <div class="opt" data-choice="font-geist" onclick="toggleSelect(this)">
+    <div><span class="num" style="font-family:Geist;font-weight:200;letter-spacing:-.04em">0.35</span><span class="u" style="font-family:Geist">m/s</span></div>
+    <div class="r"><span>Zakres ruchu</span><span style="font-family:Geist;font-size:16px">41 cm</span></div>
+    <h4>Geist (lekki, techniczny)</h4><p>Nowoczesny, precyzyjny, jak przyrząd pomiarowy. Czysty i chłodniejszy.</p>
+  </div>
+  <div class="opt" data-choice="font-condensed" onclick="toggleSelect(this)">
+    <div><span class="num" style="font-family:'Barlow Condensed';font-weight:500">0.35</span><span class="u" style="font-family:'Barlow Condensed'">M/S</span></div>
+    <div class="r"><span>Zakres ruchu</span><span style="font-family:'Barlow Condensed';font-size:19px;font-weight:600">41 CM</span></div>
+    <h4>Wąski sportowy (lżejszy)</h4><p>Tablica wyników, ale w lżejszej, spokojniejszej wadze niż H2.</p>
+  </div>
+</div>
+
+<h3 class="sec">3. Talerz rekordu</h3>
+<div class="grid">
+  <div class="opt" data-choice="pr-chalk" onclick="toggleSelect(this)">
+    <div class="pl" style="background:radial-gradient(circle,var(--bg) 0 15%,#fff 16% 100%);box-shadow:inset 0 0 0 1px #D9CFBE,0 0 30px 6px rgba(200,170,120,.35)"><div class="w" style="color:#6E6455">120 KG<br><span style="font-size:11px">WYCISKANIE</span></div></div>
+    <h4>Biały, świecący</h4><p>Wprost z „trzech białych” — talerz jak zapalone światło sędziowskie.</p>
+  </div>
+  <div class="opt" data-choice="pr-ink" onclick="toggleSelect(this)">
+    <div class="pl" style="background:radial-gradient(circle,var(--bg) 0 15%,#1B1914 16% 100%)"><div class="w" style="color:#CBB98F">120 KG<br><span style="font-size:11px">WYCISKANIE</span></div></div>
+    <h4>Czarny z grawerem</h4><p>Jak czarny talerz zawodniczy z delikatnie złotawym napisem. Klasycznie, dostojnie.</p>
+  </div>
+  <div class="opt" data-choice="pr-steel" onclick="toggleSelect(this)">
+    <div class="pl" style="background:radial-gradient(circle,var(--bg) 0 15%,transparent 16%),conic-gradient(from 30deg,#C9C6BF,#F1EFEA,#AFABA3,#E8E5DF,#BDB9B1,#F1EFEA,#C9C6BF)"><div class="w" style="color:#2E2B26">120 KG<br><span style="font-size:11px">WYCISKANIE</span></div></div>
+    <h4>Szczotkowana stal</h4><p>Metal jak talerz kalibrowany / medal. Najbardziej „trofeum”.</p>
+  </div>
+</div>
