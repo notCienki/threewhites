@@ -9,7 +9,7 @@ let package = Package(
         .library(name: "ThreeWhitesDesign", targets: ["ThreeWhitesDesign"])
     ],
     targets: [
-        .target(name: "ThreeWhitesDesign"),
+        .target(name: "ThreeWhitesDesign", resources: [.process("Resources")]),
         .testTarget(name: "ThreeWhitesDesignTests", dependencies: ["ThreeWhitesDesign"])
     ]
 )

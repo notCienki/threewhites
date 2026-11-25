@@ -1,0 +1,15 @@
+{
+  "sourceLanguage" : "pl",
+  "strings" : {
+    "Martwy ciąg" : {
+      "extractionState" : "manual"
+    },
+    "Przysiad" : {
+      "extractionState" : "manual"
+    },
+    "Wyciskanie" : {
+      "extractionState" : "manual"
+    }
+  },
+  "version" : "1.0"
+}
