@@ -10,10 +10,26 @@ let package = Package(
         .library(name: "ThreeWhitesDesignSamples", targets: ["ThreeWhitesDesignSamples"]),
         .executable(name: "brand-render", targets: ["BrandRender"])
     ],
+    dependencies: [
+        .package(path: "../ThreeWhitesKit")
+    ],
     targets: [
-        .target(name: "ThreeWhitesDesign", resources: [.process("Resources")]),
-        .target(name: "ThreeWhitesDesignSamples", dependencies: ["ThreeWhitesDesign"]),
-        .executableTarget(name: "BrandRender", dependencies: ["ThreeWhitesDesign", "ThreeWhitesDesignSamples"]),
-        .testTarget(name: "ThreeWhitesDesignTests", dependencies: ["ThreeWhitesDesign"])
+        .target(
+            name: "ThreeWhitesDesign",
+            dependencies: [.product(name: "ThreeWhitesKit", package: "ThreeWhitesKit")],
+            resources: [.process("Resources")]
+        ),
+        .target(
+            name: "ThreeWhitesDesignSamples",
+            dependencies: ["ThreeWhitesDesign", .product(name: "ThreeWhitesKit", package: "ThreeWhitesKit")]
+        ),
+        .executableTarget(
+            name: "BrandRender",
+            dependencies: ["ThreeWhitesDesign", "ThreeWhitesDesignSamples", .product(name: "ThreeWhitesKit", package: "ThreeWhitesKit")]
+        ),
+        .testTarget(
+            name: "ThreeWhitesDesignTests",
+            dependencies: ["ThreeWhitesDesign", .product(name: "ThreeWhitesKit", package: "ThreeWhitesKit")]
+        )
     ]
 )

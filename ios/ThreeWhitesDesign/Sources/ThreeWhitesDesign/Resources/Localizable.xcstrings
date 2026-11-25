@@ -10,16 +10,10 @@
     "Brak rekordów" : {
       "extractionState" : "manual"
     },
-    "Martwy ciąg" : {
-      "extractionState" : "manual"
-    },
     "Nowy rekord" : {
       "extractionState" : "manual"
     },
     "Powtórzenie" : {
-      "extractionState" : "manual"
-    },
-    "Przysiad" : {
       "extractionState" : "manual"
     },
     "Rekord" : {
@@ -29,9 +23,6 @@
       "extractionState" : "manual"
     },
     "Werdykt" : {
-      "extractionState" : "manual"
-    },
-    "Wyciskanie" : {
       "extractionState" : "manual"
     },
     "Zacięcie" : {

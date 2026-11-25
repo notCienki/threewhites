@@ -42,11 +42,6 @@ import Testing
         #expect(TWFormat.upper("Mistrzostwa Śląska") == "MISTRZOSTWA ŚLĄSKA")
     }
 
-    @Test func liftDisplayNames() {
-        #expect(Lift.squat.displayName == "Przysiad")
-        #expect(Lift.bench.displayName == "Wyciskanie")
-        #expect(Lift.deadlift.displayName == "Martwy ciąg")
-    }
 
     @Test func textStylesMatchSpec() {
         let hero = TWTextStyle.metricHero.spec

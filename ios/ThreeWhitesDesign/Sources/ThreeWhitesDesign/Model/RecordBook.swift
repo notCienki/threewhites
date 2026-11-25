@@ -1,4 +1,5 @@
 import Foundation
+import ThreeWhitesKit
 
 public struct LiftEntry: Equatable, Sendable {
     public let lift: Lift
