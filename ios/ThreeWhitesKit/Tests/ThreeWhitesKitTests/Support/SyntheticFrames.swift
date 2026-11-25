@@ -84,3 +84,28 @@ struct ArrayFrameSource: FrameSource {
         for frame in frames where range?.contains(frame.index) ?? true { try body(frame) }
     }
 }
+
+extension SyntheticFrames {
+    static let staticCenter = CGPoint(x: 420, y: 250)
+
+    /// A plate moving up and down (the barbell) and an identical plate standing still (stored in the background).
+    static func movingAndStaticDisk(fps: Double = 15, seconds: Double = 4) -> (frames: [GrayFrame], moving: [CGPoint]) {
+        let path = Path.sine(amplitude: 150, period: 2)
+        let count = Int(fps * seconds)
+        let moving = (0..<count).map { path.center(at: Double($0) / fps) }
+        let frames = (0..<count).map { render(index: $0, fps: fps, disks: [staticCenter, moving[$0]], radius: 40, occlude: false) }
+        return (frames, moving)
+    }
+
+    static func empty() -> [GrayFrame] {
+        [render(index: 0, fps: 15, disks: [], radius: 40, occlude: false)]
+    }
+
+    static func diskFrame(radius: Double) -> GrayFrame {
+        render(index: 0, fps: 15, disks: [CGPoint(x: 270, y: 480)], radius: radius, occlude: false)
+    }
+}
+
+func candidate(at center: CGPoint, frame: Int = 0, radius: Double = 40) -> PlateCandidate {
+    PlateCandidate(frameIndex: frame, center: center, radius: radius, ellipseFit: 0.95)
+}

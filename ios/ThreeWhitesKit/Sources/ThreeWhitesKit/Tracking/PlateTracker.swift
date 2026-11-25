@@ -25,11 +25,15 @@ public enum PlateTracker {
     static let backwardChunk = 120
 
     public static func track(source: FrameSource, seed: PlateSeed) throws -> Trajectory {
+        try track(source: source, seed: seed, verticalSearch: verticalSearch)
+    }
+
+    static func track(source: FrameSource, seed: PlateSeed, verticalSearch: Double) throws -> Trajectory {
         var points = [TrackedPoint?](repeating: nil, count: source.frameCount)
         var forward: State?
         try source.read(range: seed.frameIndex..<source.frameCount) { frame in
             guard frame.index < points.count else { return }
-            if forward == nil { forward = State(seed: seed, frame: frame) }
+            if forward == nil { forward = State(seed: seed, frame: frame, verticalSearch: verticalSearch) }
             points[frame.index] = forward?.step(frame)
         }
         guard let initial = forward else {
@@ -50,6 +54,7 @@ public enum PlateTracker {
     struct State {
         let radius: Double
         let frameWidth: Int
+        private let verticalSearch: Double
         private let seedTemplate: GrayPatch
         private let seedPosition: CGPoint
         private var template: GrayPatch
@@ -59,12 +64,13 @@ public enum PlateTracker {
         private var lost = 0
         private var isSeedFrame = true
 
-        init?(seed: PlateSeed, frame: GrayFrame) {
+        init?(seed: PlateSeed, frame: GrayFrame, verticalSearch: Double) {
             let half = Int(seed.radius * 1.05)
             let x0 = max(0, Int(seed.center.x) - half), y0 = max(0, Int(seed.center.y) - half)
             let x1 = min(frame.width, Int(seed.center.x) + half), y1 = min(frame.height, Int(seed.center.y) + half)
             guard let patch = GrayPatch(frame: frame, x: x0, y: y0, width: x1 - x0, height: y1 - y0) else { return nil }
             radius = seed.radius
+            self.verticalSearch = verticalSearch
             frameWidth = frame.width
             seedTemplate = patch
             seedPosition = seed.center
@@ -109,7 +115,7 @@ public enum PlateTracker {
         private func locate(in frame: GrayFrame) -> (center: CGPoint, score: Float)? {
             let factor = PlateTracker.coarseFactor
             let searchX = Int(radius * PlateTracker.horizontalSearch) + 2 * lost
-            let searchY = Int(radius * PlateTracker.verticalSearch) + 2 * lost
+            let searchY = Int(radius * verticalSearch) + 2 * lost
             let left = Int(position.x - offset.x) - searchX
             let top = Int(position.y - offset.y) - searchY
             let x0 = max(0, left), y0 = max(0, top)
