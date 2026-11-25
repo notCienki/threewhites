@@ -114,3 +114,78 @@ func measureSet(_ fixture: String) -> SetMetrics {
     let set = firstSet(fixture)
     return SetMetrics(reps: set.reps.map { RepMetrics.measure($0, in: set.signal, lift: .bench) })
 }
+
+/// One bench rep with a sharp arrival at the chest (constant-speed approach) so the pause is exact.
+func benchRep(pause: Double, dipCm: Double = 0, sinkCm: Double = 0) -> BarSignal {
+    var p = HeightProfile()
+    p.hold(1)
+    p.move(to: 0.15, in: 0.5)
+    p.hold(1)
+    if sinkCm > 0 {
+        p.glide(to: -0.26 + sinkCm / 100, in: 0.8)
+        p.hold(0.3)
+        p.glide(to: -0.26, in: 0.3)
+    } else {
+        p.glide(to: -0.26, in: 0.8)
+    }
+    p.hold(pause)
+    p.glide(to: -0.05, in: 0.5)
+    if dipCm > 0 {
+        p.glide(to: -0.05 - dipCm / 100, in: 0.2)
+    }
+    p.move(to: 0.15, in: 0.7)
+    p.hold(1)
+    p.move(to: 0, in: 0.5)
+    p.hold(1)
+    return p.signal
+}
+
+func squatRep(doubleBounce: Bool) -> BarSignal {
+    var p = HeightProfile()
+    p.hold(1.5)
+    p.move(to: -0.6, in: 1.2)
+    if doubleBounce {
+        p.move(to: -0.55, in: 0.2)
+        p.move(to: -0.6, in: 0.2)
+    }
+    p.move(to: 0, in: 1.2)
+    p.hold(1.5)
+    return p.signal
+}
+
+/// Deadlift with a downward movement of `cm`: either a settle at the very top or a hitch halfway up.
+func deadliftRep(downCm: Double, atTop: Bool) -> BarSignal {
+    var p = HeightProfile()
+    p.hold(1.5)
+    if atTop {
+        p.move(to: 0.55, in: 1.0)
+        p.move(to: 0.55 - downCm / 100, in: 0.25)
+    } else {
+        p.move(to: 0.3, in: 0.6)
+        p.move(to: 0.3 - downCm / 100, in: 0.2)
+        p.move(to: 0.55, in: 0.6)
+    }
+    p.hold(1)
+    p.move(to: 0, in: 0.8)
+    p.hold(1)
+    return p.signal
+}
+
+func criteria(_ signal: BarSignal, lift: Lift) -> [CriterionResult] {
+    let rep = RepSegmenter.reps(in: signal, lift: lift)[0]
+    return BarPathCriteria.evaluate(rep, in: signal, lift: lift)
+}
+
+func outcome(_ criterion: IPFCriterion, in results: [CriterionResult]) -> CriterionOutcome? {
+    results.first { $0.criterion == criterion }?.outcome
+}
+
+func isFailed(_ outcome: CriterionOutcome?) -> Bool {
+    if case .failed = outcome { return true }
+    return false
+}
+
+func fixtureCriteria(_ fixture: String) -> [CriterionResult] {
+    let set = firstSet(fixture)
+    return BarPathCriteria.evaluate(set.reps[0], in: set.signal, lift: .bench)
+}

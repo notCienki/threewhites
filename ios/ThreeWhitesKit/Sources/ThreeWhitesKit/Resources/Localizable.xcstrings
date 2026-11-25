@@ -1,7 +1,25 @@
 {
   "sourceLanguage" : "pl",
   "strings" : {
+    "Gryf opadł o %@ cm podczas wstawania" : {
+      "extractionState" : "manual"
+    },
+    "Gryf opadł o %@ cm przed wyprostem" : {
+      "extractionState" : "manual"
+    },
+    "Gryf opadł o %@ cm w trakcie wyciskania" : {
+      "extractionState" : "manual"
+    },
+    "Gryf zapadł się o %@ cm po zatrzymaniu" : {
+      "extractionState" : "manual"
+    },
     "Martwy ciąg" : {
+      "extractionState" : "manual"
+    },
+    "Pauza na granicy" : {
+      "extractionState" : "manual"
+    },
+    "Pauza za krótka: %@ s" : {
       "extractionState" : "manual"
     },
     "Przysiad" : {
