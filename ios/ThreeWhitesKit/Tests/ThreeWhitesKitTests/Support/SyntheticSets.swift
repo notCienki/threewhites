@@ -80,3 +80,22 @@ func syntheticDeadliftSet(reps: Int, rom: Double) -> BarSignal {
 func reps(_ fixture: String, lift: Lift = .bench) -> [RepPhases] {
     RepSegmenter.reps(in: TrajectoryCleaner.signal(from: Fixture.load(fixture)), lift: lift)
 }
+
+/// Two bench sets (3 and 2 reps) separated by a rest with the bar in the rack.
+func twoSetsSignal(restSeconds: Double) -> BarSignal {
+    var p = HeightProfile()
+    p.hold(1)
+    for reps in [3, 2] {
+        p.move(to: 0.15, in: 0.5)
+        p.hold(1)
+        for _ in 0..<reps {
+            p.move(to: -0.26, in: 0.9)
+            p.hold(0.5)
+            p.move(to: 0.15, in: 1.0)
+            p.hold(0.6)
+        }
+        p.move(to: 0, in: 0.5)
+        p.hold(reps == 3 ? restSeconds : 1)
+    }
+    return p.signal
+}
