@@ -5,10 +5,15 @@ public struct RecordPlateView: View {
     private let diameter: CGFloat
     private let reveal: Bool
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.twForceReducedMotion) private var forceReducedMotion
     @Environment(\.twStaticSnapshot) private var staticSnapshot
     @State private var scale: CGFloat = 1
     @State private var flash: Double = 0
+
+    private var reduceMotion: Bool {
+        TWMotion.isReduced(system: systemReduceMotion, forced: forceReducedMotion)
+    }
 
     public init(plate: RecordPlate, diameter: CGFloat = 220, reveal: Bool = false) {
         self.plate = plate

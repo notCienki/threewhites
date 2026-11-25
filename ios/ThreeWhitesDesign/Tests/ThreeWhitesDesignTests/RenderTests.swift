@@ -29,6 +29,12 @@ import Testing
         #expect(LightsView.finalStates(for: .verdict([.red])) == [.red, .off, .off])
     }
 
+    @Test func motionIsReducedBySystemSettingOrForcedPreview() {
+        #expect(TWMotion.isReduced(system: false, forced: false) == false)
+        #expect(TWMotion.isReduced(system: true, forced: false) == true)
+        #expect(TWMotion.isReduced(system: false, forced: true) == true)
+    }
+
     @Test func reduceMotionDisablesAnimation() {
         #expect(TWMotion.respecting(TWMotion.ignite, reduceMotion: true) == nil)
         #expect(TWMotion.respecting(TWMotion.ignite, reduceMotion: false) == TWMotion.ignite)

@@ -7,11 +7,13 @@ let package = Package(
     platforms: [.iOS(.v26), .macOS(.v26)],
     products: [
         .library(name: "ThreeWhitesDesign", targets: ["ThreeWhitesDesign"]),
+        .library(name: "ThreeWhitesDesignSamples", targets: ["ThreeWhitesDesignSamples"]),
         .executable(name: "brand-render", targets: ["BrandRender"])
     ],
     targets: [
         .target(name: "ThreeWhitesDesign", resources: [.process("Resources")]),
-        .executableTarget(name: "BrandRender", dependencies: ["ThreeWhitesDesign"]),
+        .target(name: "ThreeWhitesDesignSamples", dependencies: ["ThreeWhitesDesign"]),
+        .executableTarget(name: "BrandRender", dependencies: ["ThreeWhitesDesign", "ThreeWhitesDesignSamples"]),
         .testTarget(name: "ThreeWhitesDesignTests", dependencies: ["ThreeWhitesDesign"])
     ]
 )

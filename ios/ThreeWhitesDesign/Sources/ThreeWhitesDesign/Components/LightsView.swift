@@ -5,11 +5,16 @@ public struct LightsView: View {
     private let size: CGFloat
     private let playsHaptics: Bool
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.twForceReducedMotion) private var forceReducedMotion
     @Environment(\.twStaticSnapshot) private var staticSnapshot
     @State private var lit: [LightState] = [.off, .off, .off]
     @State private var blinkingIndex: Int?
     @State private var emphasis: CGFloat = 1
+
+    private var reduceMotion: Bool {
+        TWMotion.isReduced(system: systemReduceMotion, forced: forceReducedMotion)
+    }
 
     public init(mode: LightsMode, size: CGFloat = 26, playsHaptics: Bool = true) {
         self.mode = mode

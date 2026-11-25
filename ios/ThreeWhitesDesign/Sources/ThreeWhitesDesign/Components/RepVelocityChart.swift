@@ -29,6 +29,7 @@ public struct RepVelocityChart: View {
                 VStack(spacing: 4) {
                     RoundedRectangle(cornerRadius: 4)
                         .fill(Color.tw(zone(for: mps, thresholds).color))
+                        .frame(maxWidth: 64)
                         .frame(height: max(2, chartHeight * heights[index]))
                         .frame(height: chartHeight, alignment: .bottom)
                     Text("\(index + 1)")
@@ -39,6 +40,7 @@ public struct RepVelocityChart: View {
                 .accessibilityLabel(Self.accessibilityText(index: index, mps: mps, thresholds))
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
