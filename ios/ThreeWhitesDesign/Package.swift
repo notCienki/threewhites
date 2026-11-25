@@ -6,10 +6,12 @@ let package = Package(
     defaultLocalization: "pl",
     platforms: [.iOS(.v26), .macOS(.v26)],
     products: [
-        .library(name: "ThreeWhitesDesign", targets: ["ThreeWhitesDesign"])
+        .library(name: "ThreeWhitesDesign", targets: ["ThreeWhitesDesign"]),
+        .executable(name: "brand-render", targets: ["BrandRender"])
     ],
     targets: [
         .target(name: "ThreeWhitesDesign", resources: [.process("Resources")]),
+        .executableTarget(name: "BrandRender", dependencies: ["ThreeWhitesDesign"]),
         .testTarget(name: "ThreeWhitesDesignTests", dependencies: ["ThreeWhitesDesign"])
     ]
 )
