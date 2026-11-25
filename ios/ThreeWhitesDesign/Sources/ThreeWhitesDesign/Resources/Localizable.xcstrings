@@ -16,6 +16,9 @@
     "Nowy rekord" : {
       "extractionState" : "manual"
     },
+    "Powtórzenie" : {
+      "extractionState" : "manual"
+    },
     "Przysiad" : {
       "extractionState" : "manual"
     },
@@ -37,6 +40,12 @@
     "białe" : {
       "extractionState" : "manual"
     },
+    "blisko upadku" : {
+      "extractionState" : "manual"
+    },
+    "ciężko" : {
+      "extractionState" : "manual"
+    },
     "czerwone" : {
       "extractionState" : "manual"
     },
@@ -44,6 +53,9 @@
       "extractionState" : "manual"
     },
     "jedno" : {
+      "extractionState" : "manual"
+    },
+    "szybko" : {
       "extractionState" : "manual"
     },
     "trzy" : {
