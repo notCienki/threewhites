@@ -1,0 +1,133 @@
+import Foundation
+
+/// Frame indices of one repetition. `turn` is the bottom (squat, bench) or the top (deadlift).
+/// For the deadlift `pauseStart == pauseEnd == turn`.
+public struct RepPhases: Equatable, Sendable {
+    public let start: Int
+    public let turn: Int
+    public let pauseStart: Int
+    public let pauseEnd: Int
+    public let end: Int
+}
+
+public enum RepSegmenter {
+    static let minRange = 0.15
+    static let pauseTolerance = 0.008
+    static let movingSpeed = 0.02
+    static let stillSpeed = 0.04
+    static let topTolerance = 0.01
+    static let minRepSpacingSeconds = 0.8
+    static let searchSeconds = 6.0
+    static let unrackedHeight = 0.03
+
+    public static func reps(in signal: BarSignal, lift: Lift) -> [RepPhases] {
+        switch lift {
+        case .squat, .bench: descendFirstReps(in: signal, requireUnracked: lift == .bench)
+        case .deadlift: liftFirstReps(in: signal)
+        }
+    }
+
+    // MARK: Squat and bench: down, (pause), up.
+
+    private static func descendFirstReps(in s: BarSignal, requireUnracked: Bool) -> [RepPhases] {
+        let h = s.height
+        let filled = h.map { $0 ?? (h.compactMap { $0 }.max() ?? 0) }
+        let bottoms = peaks(filled.map { -$0 }, minProminence: minRange, minDistance: Int(minRepSpacingSeconds * s.fps))
+        let reach = Int(searchSeconds * s.fps)
+        return bottoms.enumerated().compactMap { order, bottom in
+            let lower = order > 0 ? bottoms[order - 1] : max(0, bottom - reach)
+            let upper = order + 1 < bottoms.count ? bottoms[order + 1] : min(h.count - 1, bottom + reach)
+            guard let topBefore = argmax(h, lower...bottom), let topAfter = argmax(h, bottom...upper),
+                  let bottomHeight = h[bottom], let finalTop = h[topAfter], let startTop = h[topBefore],
+                  !h[topBefore...topAfter].contains(where: { $0 == nil }) else { return nil }
+            if requireUnracked, startTop < unrackedHeight || finalTop < unrackedHeight { return nil }
+
+            var pauseStart = bottom
+            while pauseStart > topBefore, (h[pauseStart - 1] ?? .infinity) - bottomHeight < pauseTolerance { pauseStart -= 1 }
+            var pauseEnd = bottom
+            while pauseEnd < topAfter, (h[pauseEnd + 1] ?? .infinity) - bottomHeight < pauseTolerance { pauseEnd += 1 }
+            var start = pauseStart
+            while start > topBefore, (s.velocity[start - 1] ?? 0) < -movingSpeed { start -= 1 }
+            var end = pauseEnd
+            while end < topAfter, (h[end] ?? 0) < finalTop - topTolerance { end += 1 }
+
+            guard (h[end] ?? 0) - bottomHeight >= minRange else { return nil }
+            return RepPhases(start: start, turn: bottom, pauseStart: pauseStart, pauseEnd: pauseEnd, end: end)
+        }
+    }
+
+    // MARK: Deadlift: up from the floor, lockout, down.
+
+    private static func liftFirstReps(in s: BarSignal) -> [RepPhases] {
+        let h = s.height
+        let filled = h.map { $0 ?? (h.compactMap { $0 }.min() ?? 0) }
+        let tops = peaks(filled, minProminence: minRange, minDistance: Int(minRepSpacingSeconds * s.fps))
+        let reach = Int(searchSeconds * s.fps)
+        let settle = max(1, Int(0.1 * s.fps))
+        return tops.enumerated().compactMap { order, top in
+            let lower = order > 0 ? tops[order - 1] : max(0, top - reach)
+            guard let floor = argmin(h, lower...top), let floorHeight = h[floor], let topHeight = h[top],
+                  topHeight - floorHeight >= minRange,
+                  !h[floor...top].contains(where: { $0 == nil }) else { return nil }
+            var start = floor
+            while start < top, (s.velocity[start] ?? 0) <= movingSpeed { start += 1 }
+            var end = start
+            while end < h.count - settle {
+                let window = s.velocity[end..<end + settle]
+                if (h[end] ?? 0) >= topHeight - 2 * topTolerance, window.allSatisfy({ abs($0 ?? .infinity) < stillSpeed }) { break }
+                end += 1
+            }
+            return RepPhases(start: start, turn: top, pauseStart: top, pauseEnd: top, end: max(end, top))
+        }
+    }
+
+    // MARK: Helpers
+
+    /// Indices of local maxima whose topographic prominence is at least `minProminence`,
+    /// keeping the higher one when two are closer than `minDistance`.
+    static func peaks(_ x: [Double], minProminence: Double, minDistance: Int) -> [Int] {
+        guard x.count > 2 else { return [] }
+        var candidates: [Int] = []
+        var index = 1
+        while index < x.count - 1 {
+            if x[index] > x[index - 1] {
+                var plateauEnd = index
+                while plateauEnd + 1 < x.count, x[plateauEnd + 1] == x[index] { plateauEnd += 1 }
+                if plateauEnd + 1 < x.count, x[plateauEnd + 1] < x[index] {
+                    candidates.append(index)
+                }
+                index = plateauEnd + 1
+            } else {
+                index += 1
+            }
+        }
+        let prominent = candidates.filter { prominence(of: $0, in: x) >= minProminence }
+        var kept: [Int] = []
+        for peak in prominent.sorted(by: { x[$0] > x[$1] }) where kept.allSatisfy({ abs($0 - peak) >= minDistance }) {
+            kept.append(peak)
+        }
+        return kept.sorted()
+    }
+
+    private static func prominence(of peak: Int, in x: [Double]) -> Double {
+        var leftMin = x[peak]
+        var i = peak - 1
+        while i >= 0, x[i] <= x[peak] { leftMin = min(leftMin, x[i]); i -= 1 }
+        var rightMin = x[peak]
+        i = peak + 1
+        while i < x.count, x[i] <= x[peak] { rightMin = min(rightMin, x[i]); i += 1 }
+        return x[peak] - max(leftMin, rightMin)
+    }
+
+    static func argmax(_ values: [Double?], _ range: ClosedRange<Int>) -> Int? {
+        known(values, range).max { $0.value < $1.value }?.index
+    }
+
+    static func argmin(_ values: [Double?], _ range: ClosedRange<Int>) -> Int? {
+        known(values, range).min { $0.value < $1.value }?.index
+    }
+
+    private static func known(_ values: [Double?], _ range: ClosedRange<Int>) -> [(index: Int, value: Double)] {
+        range.compactMap { index in values[index].map { (index, $0) } }
+    }
+}
