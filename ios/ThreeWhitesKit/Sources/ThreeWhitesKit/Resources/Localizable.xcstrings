@@ -1,6 +1,12 @@
 {
   "sourceLanguage" : "pl",
   "strings" : {
+    "Barki przed gryfem" : {
+      "extractionState" : "manual"
+    },
+    "Brak wyprostu łokci" : {
+      "extractionState" : "manual"
+    },
     "Gryf opadł o %@ cm podczas wstawania" : {
       "extractionState" : "manual"
     },
@@ -10,10 +16,25 @@
     "Gryf opadł o %@ cm w trakcie wyciskania" : {
       "extractionState" : "manual"
     },
+    "Gryf podparty na udach" : {
+      "extractionState" : "manual"
+    },
     "Gryf zapadł się o %@ cm po zatrzymaniu" : {
       "extractionState" : "manual"
     },
+    "Głębokość na granicy" : {
+      "extractionState" : "manual"
+    },
+    "Kamera nie z boku" : {
+      "extractionState" : "manual"
+    },
+    "Kolana nie zablokowane" : {
+      "extractionState" : "manual"
+    },
     "Martwy ciąg" : {
+      "extractionState" : "manual"
+    },
+    "Nie widać sylwetki" : {
       "extractionState" : "manual"
     },
     "Pauza na granicy" : {
@@ -26,6 +47,12 @@
       "extractionState" : "manual"
     },
     "Wyciskanie" : {
+      "extractionState" : "manual"
+    },
+    "Za płytko o %@ cm" : {
+      "extractionState" : "manual"
+    },
+    "Łokcie powyżej barków" : {
       "extractionState" : "manual"
     }
   },

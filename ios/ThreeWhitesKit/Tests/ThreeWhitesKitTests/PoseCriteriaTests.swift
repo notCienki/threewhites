@@ -1,0 +1,91 @@
+import CoreGraphics
+import Testing
+@testable import ThreeWhitesKit
+
+@Suite struct PoseCriteriaTests {
+    @Test func sideViewIsRecognised() {
+        #expect(PoseCriteria.isSideView(sidePose(frame: 0)))
+        #expect(!PoseCriteria.isSideView(frontPose(frame: 0)))
+    }
+
+    @Test func squatBelowParallelPasses() {
+        let (s, rep) = squatSignalAndRep()
+        let poses = [sidePose(frame: rep.turn, hipY: 470, kneeY: 450)]
+        #expect(poseOutcome(.squatDepth, lift: .squat, signal: s, rep: rep, poses: poses) == .passed(note: nil))
+    }
+
+    @Test func squatJustBelowParallelIsBorderline() {
+        let (s, rep) = squatSignalAndRep()
+        let poses = [sidePose(frame: rep.turn, hipY: 452, kneeY: 450)]
+        #expect(poseOutcome(.squatDepth, lift: .squat, signal: s, rep: rep, poses: poses) == .passed(note: "Głębokość na granicy"))
+    }
+
+    @Test func squatAboveParallelFails() {
+        let (s, rep) = squatSignalAndRep()
+        let poses = [sidePose(frame: rep.turn, hipY: 420, kneeY: 450)]
+        guard case .failed(let reason) = poseOutcome(.squatDepth, lift: .squat, signal: s, rep: rep, poses: poses) else {
+            Issue.record("shallow squat must fail"); return
+        }
+        #expect(reason.hasPrefix("Za płytko o "))
+    }
+
+    @Test func frontViewIsNotAssessed() {
+        let (s, rep) = squatSignalAndRep()
+        #expect(poseOutcome(.squatDepth, lift: .squat, signal: s, rep: rep, poses: [frontPose(frame: rep.turn)])
+                == .notAssessed(reason: "Kamera nie z boku"))
+    }
+
+    @Test func missingPoseIsNotAssessed() {
+        let (s, rep) = squatSignalAndRep()
+        #expect(poseOutcome(.squatDepth, lift: .squat, signal: s, rep: rep, poses: []) == .notAssessed(reason: "Nie widać sylwetki"))
+    }
+
+    @Test func kneesMustLockAtStartAndFinish() {
+        let (s, rep) = squatSignalAndRep()
+        let locked = [sidePose(frame: rep.start), sidePose(frame: rep.turn, hipY: 470), sidePose(frame: rep.end)]
+        #expect(poseOutcome(.squatKneesLocked, lift: .squat, signal: s, rep: rep, poses: locked) == .passed(note: nil))
+        let bent = [sidePose(frame: rep.start), sidePose(frame: rep.turn, hipY: 470), sidePose(frame: rep.end, kneeAngle: 150)]
+        #expect(isFailed(poseOutcome(.squatKneesLocked, lift: .squat, signal: s, rep: rep, poses: bent)))
+    }
+
+    @Test func benchElbowsMustReachShoulderLevel() {
+        let s = benchRep(pause: 0.7)
+        let rep = RepSegmenter.reps(in: s, lift: .bench)[0]
+        let deep = [sidePose(frame: rep.turn, elbowY: 310, shoulderY: 300)]
+        #expect(poseOutcome(.benchElbowsBelowShoulders, lift: .bench, signal: s, rep: rep, poses: deep) == .passed(note: nil))
+        let shallow = [sidePose(frame: rep.turn, elbowY: 280, shoulderY: 300)]
+        #expect(isFailed(poseOutcome(.benchElbowsBelowShoulders, lift: .bench, signal: s, rep: rep, poses: shallow)))
+    }
+
+    @Test func benchLockoutNeedsStraightElbows() {
+        let s = benchRep(pause: 0.7)
+        let rep = RepSegmenter.reps(in: s, lift: .bench)[0]
+        #expect(poseOutcome(.benchLockout, lift: .bench, signal: s, rep: rep, poses: [sidePose(frame: rep.end)]) == .passed(note: nil))
+        #expect(isFailed(poseOutcome(.benchLockout, lift: .bench, signal: s, rep: rep, poses: [sidePose(frame: rep.end, elbowAngle: 140)])))
+    }
+
+    @Test func deadliftShouldersBehindTheBar() {
+        let s = deadliftRep(downCm: 0, atTop: true)
+        let rep = RepSegmenter.reps(in: s, lift: .deadlift)[0]
+        let behind = [sidePose(frame: rep.end, shoulderX: 240)]
+        #expect(poseOutcome(.deadliftShouldersBack, lift: .deadlift, signal: s, rep: rep, poses: behind) == .passed(note: nil))
+        let ahead = [sidePose(frame: rep.end, shoulderX: 290)]
+        #expect(isFailed(poseOutcome(.deadliftShouldersBack, lift: .deadlift, signal: s, rep: rep, poses: ahead)))
+    }
+
+    @Test func deadliftThighSupportFails() {
+        var p = HeightProfile()
+        p.hold(1.5)
+        p.move(to: 0.3, in: 0.6)
+        p.hold(0.4)
+        p.move(to: 0.55, in: 0.6)
+        p.hold(1)
+        p.move(to: 0, in: 0.8)
+        p.hold(1)
+        let s = p.signal
+        let rep = RepSegmenter.reps(in: s, lift: .deadlift)[0]
+        let poses = (rep.start...rep.end).map { sidePose(frame: $0) }
+        #expect(isFailed(poseOutcome(.deadliftNoThighSupport, lift: .deadlift, signal: s, rep: rep, poses: poses,
+                                     bar: { _ in CGPoint(x: 260, y: 425) })))
+    }
+}
