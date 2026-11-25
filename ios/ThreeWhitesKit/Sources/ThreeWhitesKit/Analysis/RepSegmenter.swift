@@ -1,6 +1,6 @@
 import Foundation
 
-/// Frame indices of one repetition. `turn` is the bottom (squat, bench) or the top (deadlift).
+/// Frame indices of one repetition. `turn` is the bottom (squat, bench) or the lockout (deadlift).
 /// For the deadlift `pauseStart == pauseEnd == turn`.
 public struct RepPhases: Equatable, Sendable {
     public let start: Int
@@ -71,13 +71,13 @@ public enum RepSegmenter {
                   !h[floor...top].contains(where: { $0 == nil }) else { return nil }
             var start = floor
             while start < top, (s.velocity[start] ?? 0) <= movingSpeed { start += 1 }
-            var end = start
-            while end < h.count - settle {
-                let window = s.velocity[end..<end + settle]
-                if (h[end] ?? 0) >= topHeight - 2 * topTolerance, window.allSatisfy({ abs($0 ?? .infinity) < stillSpeed }) { break }
-                end += 1
+            var lockout = start
+            while lockout < top {
+                let window = s.velocity[lockout..<min(h.count, lockout + settle)]
+                if (h[lockout] ?? 0) >= topHeight - 2 * topTolerance, window.allSatisfy({ abs($0 ?? .infinity) < stillSpeed }) { break }
+                lockout += 1
             }
-            return RepPhases(start: start, turn: top, pauseStart: top, pauseEnd: top, end: max(end, top))
+            return RepPhases(start: start, turn: lockout, pauseStart: lockout, pauseEnd: lockout, end: lockout)
         }
     }
 
