@@ -99,3 +99,18 @@ func twoSetsSignal(restSeconds: Double) -> BarSignal {
     }
     return p.signal
 }
+
+func firstSet(_ fixture: String, lift: Lift = .bench) -> (signal: BarSignal, reps: [RepPhases]) {
+    let signal = TrajectoryCleaner.signal(from: Fixture.load(fixture))
+    return (signal, SetSegmenter.sets(RepSegmenter.reps(in: signal, lift: lift), in: signal).first ?? [])
+}
+
+func measureFirst(_ fixture: String) -> RepMetrics {
+    let set = firstSet(fixture)
+    return RepMetrics.measure(set.reps[0], in: set.signal, lift: .bench)
+}
+
+func measureSet(_ fixture: String) -> SetMetrics {
+    let set = firstSet(fixture)
+    return SetMetrics(reps: set.reps.map { RepMetrics.measure($0, in: set.signal, lift: .bench) })
+}
