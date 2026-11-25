@@ -1,16 +1,49 @@
 {
   "sourceLanguage" : "pl",
   "strings" : {
+    "Analiza nagrania" : {
+      "extractionState" : "manual"
+    },
+    "Analiza zakończona" : {
+      "extractionState" : "manual"
+    },
     "Martwy ciąg" : {
       "extractionState" : "manual"
     },
-    "Rekord" : {
+    "Nowy rekord" : {
       "extractionState" : "manual"
     },
     "Przysiad" : {
       "extractionState" : "manual"
     },
+    "Rekord" : {
+      "extractionState" : "manual"
+    },
+    "Trzy światła" : {
+      "extractionState" : "manual"
+    },
+    "Werdykt" : {
+      "extractionState" : "manual"
+    },
     "Wyciskanie" : {
+      "extractionState" : "manual"
+    },
+    "Zacięcie" : {
+      "extractionState" : "manual"
+    },
+    "białe" : {
+      "extractionState" : "manual"
+    },
+    "czerwone" : {
+      "extractionState" : "manual"
+    },
+    "dwa" : {
+      "extractionState" : "manual"
+    },
+    "jedno" : {
+      "extractionState" : "manual"
+    },
+    "trzy" : {
       "extractionState" : "manual"
     }
   },
