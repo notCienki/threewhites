@@ -1,0 +1,31 @@
+# Video recordings (large, private)
+nagrania/
+*.mov
+*.MOV
+*.mp4
+
+# Python lab: env, cache, outputs, model weights (downloaded on demand)
+lab/.venv/
+lab/cache/
+lab/out/
+lab/weights/
+*.pt
+*.ts
+__pycache__/
+*.pyc
+
+# Xcode / Swift
+.DS_Store
+xcuserdata/
+DerivedData/
+.build/
+*.xcuserstate
+.swiftpm/
+
+# Secrets
+.env
+*.env
+**/Secrets.xcconfig
+
+# Generated Xcode projects
+ios/Catalog/*.xcodeproj
