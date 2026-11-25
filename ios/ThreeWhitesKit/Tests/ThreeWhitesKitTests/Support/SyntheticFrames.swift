@@ -1,0 +1,86 @@
+import CoreGraphics
+import Foundation
+@testable import ThreeWhitesKit
+
+/// Grey 540×960 frames with textured "plates" drawn at known sub-pixel positions.
+enum SyntheticFrames {
+    enum Path {
+        case sine(amplitude: Double, period: Double)
+        case linear(speed: Double)
+
+        func center(at time: Double) -> CGPoint {
+            switch self {
+            case .sine(let amplitude, let period): CGPoint(x: 200, y: 480 + amplitude * sin(2 * .pi * time / period))
+            case .linear(let speed): CGPoint(x: 200, y: 700 - speed * time)
+            }
+        }
+    }
+
+    static let width = 540
+    static let height = 960
+
+    static func movingDisk(path: Path, radius: Double, fps: Double, seconds: Double,
+                           occluded: Range<Int> = 0..<0) -> (frames: [GrayFrame], truth: [CGPoint]) {
+        let count = Int(fps * seconds)
+        let truth = (0..<count).map { path.center(at: Double($0) / fps) }
+        let frames = (0..<count).map { index in
+            render(index: index, fps: fps, disks: [truth[index]], radius: radius, occlude: occluded.contains(index))
+        }
+        return (frames, truth)
+    }
+
+    /// Two identical plates side by side, moving together, like stacked plates seen at an angle.
+    static func twinDisks(offset: Double, radius: Double, fps: Double, seconds: Double) -> (frames: [GrayFrame], truth: [CGPoint]) {
+        let path = Path.sine(amplitude: 100, period: 2)
+        let count = Int(fps * seconds)
+        let truth = (0..<count).map { path.center(at: Double($0) / fps) }
+        let frames = (0..<count).map { index in
+            let near = truth[index]
+            return render(index: index, fps: fps, disks: [CGPoint(x: near.x + offset, y: near.y), near], radius: radius, occlude: false)
+        }
+        return (frames, truth)
+    }
+
+    static func render(index: Int, fps: Double, disks: [CGPoint], radius: Double, occlude: Bool) -> GrayFrame {
+        var pixels = [UInt8](repeating: 40, count: width * height)
+        let context = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+        context.translateBy(x: 0, y: CGFloat(height))
+        context.scaleBy(x: 1, y: -1)
+        for (k, center) in disks.enumerated() {
+            drawPlate(context, center: center, radius: radius, shade: k == disks.count - 1 ? 1.0 : 0.97)
+        }
+        if occlude {
+            context.setFillColor(gray: 0.05, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        return GrayFrame(index: index, time: Double(index) / fps, width: width, height: height, pixels: pixels)
+    }
+
+    private static func drawPlate(_ context: CGContext, center: CGPoint, radius: Double, shade: Double) {
+        func circle(_ r: Double, gray: Double) {
+            context.setFillColor(gray: gray * shade, alpha: 1)
+            context.fillEllipse(in: CGRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r))
+        }
+        circle(radius, gray: 0.92)
+        circle(radius * 0.85, gray: 0.75)
+        circle(radius * 0.3, gray: 0.5)
+        circle(radius * 0.12, gray: 0.1)
+        context.setFillColor(gray: 0.3 * shade, alpha: 1)
+        for k in 0..<6 {
+            let angle = Double(k) * .pi / 3 + 0.4
+            let spot = CGPoint(x: center.x + 0.6 * radius * cos(angle), y: center.y + 0.6 * radius * sin(angle))
+            context.fillEllipse(in: CGRect(x: spot.x - 4 - Double(k), y: spot.y - 3, width: 8 + Double(k), height: 6))
+        }
+    }
+}
+
+struct ArrayFrameSource: FrameSource {
+    let frames: [GrayFrame]
+    var frameCount: Int { frames.count }
+    var fps: Double { frames.count > 1 ? 1 / (frames[1].time - frames[0].time) : 60 }
+
+    func read(range: Range<Int>?, _ body: (GrayFrame) throws -> Void) throws {
+        for frame in frames where range?.contains(frame.index) ?? true { try body(frame) }
+    }
+}
