@@ -20,6 +20,7 @@ public struct RecordRackView: View {
     }
 
     public static func plateWidth(count: Int) -> CGFloat { 16 }
+    public static let hitTargetWidth: CGFloat = 44
 
     public static func plateHeight(index: Int, maxHeight: CGFloat) -> CGFloat {
         max(maxHeight * 0.4, maxHeight * pow(0.97, CGFloat(index)))
@@ -58,7 +59,7 @@ public struct RecordRackView: View {
     }
 
     private func row(_ plates: [RecordPlate]) -> some View {
-        HStack(alignment: .center, spacing: 6) {
+        HStack(alignment: .center, spacing: 0) {
             ForEach(Array(plates.enumerated()), id: \.element.id) { index, plate in
                 Button { onSelect(plate) } label: {
                     RoundedRectangle(cornerRadius: 4)
@@ -66,12 +67,13 @@ public struct RecordRackView: View {
                         .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.tw(.line), lineWidth: 1))
                         .frame(width: Self.plateWidth(count: plates.count),
                                height: Self.plateHeight(index: index, maxHeight: 100))
+                        .frame(width: Self.hitTargetWidth, height: 100)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(RecordPlateView.accessibilityText(for: plate))
             }
         }
-        .padding(.horizontal, 12)
         .frame(height: 100)
         .background(alignment: .center) {
             Capsule().fill(Color.tw(.textSecondary).opacity(0.5)).frame(height: 4)

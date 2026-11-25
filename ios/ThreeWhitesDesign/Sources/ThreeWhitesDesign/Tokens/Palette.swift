@@ -49,9 +49,9 @@ public enum TWPalette {
         case .line: (0xE6DFD2, 0x2A261F)
         case .lightOff: (0xE6E0D5, 0x2C2821)
         case .lightOn: (0xFFFFFF, 0xFFFFFF)
-        case .zoneFast: (0x3A62A8, 0x3A62A8)
-        // Spec yellow #E3B53B is 1.75:1 on the light background; darkened to reach 3:1.
-        case .zoneHeavy: (0xB18719, 0xE3B53B)
+        // Data colors keep the spec hues; lightness adjusted to reach 3:1 on background and surface.
+        case .zoneFast: (0x3A62A8, 0x3C65AD)
+        case .zoneHeavy: (0xA98118, 0xE3B53B)
         case .zoneNearFailure: (0xC8323F, 0xC8323F)
         case .plateGreen: (0x3C7F55, 0x3C7F55)
         }

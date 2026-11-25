@@ -13,10 +13,7 @@ public struct ResultScreen: View {
             LightsView(mode: .verdict([.white, .white, .white]), playsHaptics: false)
                 .padding(.top, 18)
                 .padding(.bottom, 10)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text("0,35").twText(.metricHero)
-                Text("m/s").twText(.metricValue).foregroundStyle(Color.tw(.textSecondary))
-            }
+            MetricHero(value: "0,35", unit: "m/s")
             Text("100 kg × 5 · średnia prędkość serii")
                 .twText(.caption)
                 .multilineTextAlignment(.center)

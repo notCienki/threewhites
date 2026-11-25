@@ -11,6 +11,19 @@ public enum HapticPattern {
         }
     }
 
+    /// Whole verdict in one pattern, keeping the left-to-right rhythm even when the visuals are instant.
+    public static func verdict(states: [LightState]) -> [HapticEvent] {
+        let tap = verdict(lightCount: 1)[0]
+        return states.enumerated().compactMap { index, state in
+            let time = Double(index) * LightsTimeline.stepInterval
+            switch state {
+            case .off: return nil
+            case .white: return HapticEvent(time: time, intensity: tap.intensity, sharpness: tap.sharpness)
+            case .red: return HapticEvent(time: time, intensity: fail[0].intensity, sharpness: fail[0].sharpness)
+            }
+        }
+    }
+
     public static let fail = [HapticEvent(time: 0, intensity: 0.5, sharpness: 0.2)]
 
     public static let record = [

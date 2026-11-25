@@ -35,6 +35,18 @@ struct ArcText: View {
         return (preferred * maxArc.radians / angle.radians * 2).rounded(.down) / 2
     }
 
+    /// Fits text on the arc, shrinking to `minimum` at most and truncating with an ellipsis beyond that.
+    static func fitted(text: String, radius: CGFloat, maxArc: Angle, preferred: CGFloat,
+                       minimum: CGFloat) -> (text: String, fontSize: CGFloat) {
+        let size = fittingFontSize(text: text, radius: radius, maxArc: maxArc, preferred: preferred)
+        guard size < minimum else { return (text, size) }
+        var kept = text
+        while !kept.isEmpty, arcAngle(text: kept + "…", radius: radius, fontSize: minimum) > maxArc {
+            kept.removeLast()
+        }
+        return (kept.trimmingCharacters(in: .whitespaces) + "…", minimum)
+    }
+
     var body: some View {
         let widths = Self.advances(text, fontSize: fontSize)
         let total = widths.reduce(0, +)

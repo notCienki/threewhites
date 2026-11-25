@@ -12,6 +12,20 @@ import Testing
         #expect(ArcText.arcAngle(text: longest, radius: 88, fontSize: size) <= .degrees(160))
     }
 
+    @Test func longMeetNameIsTruncatedNotShrunkBelowMinimum() {
+        let text = "14.03.2027 · MISTRZOSTWA POLSKI W TRÓJBOJU SIŁOWYM KLASYCZNYM"
+        let fitted = ArcText.fitted(text: text, radius: 84.7, maxArc: .degrees(160), preferred: 10.56, minimum: 8)
+        #expect(fitted.fontSize >= 8)
+        #expect(fitted.text.hasSuffix("…"))
+        #expect(ArcText.arcAngle(text: fitted.text, radius: 84.7, fontSize: fitted.fontSize) <= .degrees(160))
+    }
+
+    @Test func fittingTextIsUnchangedWhenItFits() {
+        let fitted = ArcText.fitted(text: "14.03.2027 · REKORD", radius: 84.7, maxArc: .degrees(160), preferred: 10.56, minimum: 8)
+        #expect(fitted.text == "14.03.2027 · REKORD")
+        #expect(fitted.fontSize == 10.56)
+    }
+
     @Test func shortEngravingKeepsPreferredSize() {
         #expect(ArcText.fittingFontSize(text: "PRZYSIAD · 100 KG × 1", radius: 88, maxArc: .degrees(160), preferred: 13) == 13)
     }

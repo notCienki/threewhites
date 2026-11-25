@@ -10,6 +10,12 @@ import Testing
         ])
     }
 
+    @Test func verdictPlaysOncePerMode() {
+        #expect(LightsPlayback.shouldPlay(.verdict([.white]), lastPlayed: nil))
+        #expect(!LightsPlayback.shouldPlay(.verdict([.white]), lastPlayed: .verdict([.white])))
+        #expect(LightsPlayback.shouldPlay(.verdict([.red]), lastPlayed: .verdict([.white])))
+    }
+
     @Test func verdictWithReduceMotionIsInstant() {
         let steps = LightsTimeline.verdict([.white, .red, .white], reduceMotion: true)
         #expect(steps.count == 3)
@@ -20,6 +26,14 @@ import Testing
 @Suite struct HapticTests {
     @Test func verdictHapticsFollowTheLights() {
         #expect(HapticPattern.verdict().map(\.time) == [0, 0.35, 0.70])
+    }
+
+    @Test func verdictHapticsKeepRhythmPerLight() {
+        let events = HapticPattern.verdict(states: [.white, .red, .white])
+        #expect(events.map(\.time) == [0, 0.35, 0.70])
+        #expect(events[1].intensity == HapticPattern.fail[0].intensity)
+        #expect(events[1].sharpness == HapticPattern.fail[0].sharpness)
+        #expect(events[0] == HapticPattern.verdict(lightCount: 1)[0])
     }
 
     @Test func otherPatternsAreDefined() {

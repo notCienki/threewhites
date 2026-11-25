@@ -10,6 +10,7 @@ public struct RecordPlateView: View {
     @Environment(\.twStaticSnapshot) private var staticSnapshot
     @State private var scale: CGFloat = 1
     @State private var flash: Double = 0
+    @State private var hasRevealed = false
 
     private var reduceMotion: Bool {
         TWMotion.isReduced(system: systemReduceMotion, forced: forceReducedMotion)
@@ -41,7 +42,8 @@ public struct RecordPlateView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.accessibilityText(for: plate))
         .task(id: reveal) {
-            guard reveal, !staticSnapshot else { return }
+            guard reveal, !hasRevealed, !staticSnapshot else { return }
+            hasRevealed = true
             await playReveal()
         }
     }
@@ -84,12 +86,8 @@ private struct PlateBody: View {
             Circle()
                 .strokeBorder(Self.ring, lineWidth: 1)
                 .padding(d * 0.24)
-            ArcText(plate.engravingTop, radius: engravingRadius,
-                    fontSize: fontSize(plate.engravingTop, radius: engravingRadius, preferred: d * 0.057),
-                    edge: .top, color: Self.engraving)
-            ArcText(plate.engravingBottom, radius: engravingRadius,
-                    fontSize: fontSize(plate.engravingBottom, radius: engravingRadius, preferred: d * 0.048),
-                    edge: .bottom, color: Self.engraving)
+            engraving(plate.engravingTop, radius: engravingRadius, preferred: d * 0.057, edge: .top)
+            engraving(plate.engravingBottom, radius: engravingRadius, preferred: d * 0.048, edge: .bottom)
             HStack(spacing: d * 0.022) {
                 ForEach(0..<3, id: \.self) { _ in
                     Circle().fill(.white).overlay(Circle().strokeBorder(Self.ring, lineWidth: 1))
@@ -108,7 +106,9 @@ private struct PlateBody: View {
         .frame(width: d, height: d)
     }
 
-    private func fontSize(_ text: String, radius: CGFloat, preferred: CGFloat) -> CGFloat {
-        ArcText.fittingFontSize(text: text, radius: radius, maxArc: .degrees(160), preferred: preferred)
+    private func engraving(_ text: String, radius: CGFloat, preferred: CGFloat, edge: ArcText.Edge) -> ArcText {
+        let fitted = ArcText.fitted(text: text, radius: radius, maxArc: .degrees(160),
+                                    preferred: preferred, minimum: diameter * 0.036)
+        return ArcText(fitted.text, radius: radius, fontSize: fitted.fontSize, edge: edge, color: Self.engraving)
     }
 }

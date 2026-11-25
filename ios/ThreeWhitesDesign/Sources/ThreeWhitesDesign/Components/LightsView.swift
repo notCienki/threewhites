@@ -11,12 +11,13 @@ public struct LightsView: View {
     @State private var lit: [LightState] = [.off, .off, .off]
     @State private var blinkingIndex: Int?
     @State private var emphasis: CGFloat = 1
+    @State private var lastPlayed: LightsMode?
 
     private var reduceMotion: Bool {
         TWMotion.isReduced(system: systemReduceMotion, forced: forceReducedMotion)
     }
 
-    public init(mode: LightsMode, size: CGFloat = 26, playsHaptics: Bool = true) {
+    public init(mode: LightsMode, size: CGFloat = 26, playsHaptics: Bool = false) {
         self.mode = mode
         self.size = size
         self.playsHaptics = playsHaptics
@@ -37,6 +38,11 @@ public struct LightsView: View {
         .accessibilityLabel(Self.accessibilityText(for: mode))
         .task(id: mode) {
             guard !staticSnapshot else { return }
+            guard LightsPlayback.shouldPlay(mode, lastPlayed: lastPlayed) else {
+                lit = Self.finalStates(for: mode)
+                return
+            }
+            lastPlayed = mode
             await run(mode)
         }
     }
@@ -119,9 +125,14 @@ public struct LightsView: View {
     }
 
     private func revealVerdict(_ states: [LightState]) async {
+        if reduceMotion {
+            lit = Self.finalStates(for: .verdict(states))
+            haptic(HapticPattern.verdict(states: Array(states.prefix(3))))
+            return
+        }
         lit = [.off, .off, .off]
         var elapsed = 0.0
-        for step in LightsTimeline.verdict(states, reduceMotion: reduceMotion) where lit.indices.contains(step.index) {
+        for step in LightsTimeline.verdict(states, reduceMotion: false) where lit.indices.contains(step.index) {
             if step.delay > elapsed {
                 try? await Task.sleep(for: .seconds(step.delay - elapsed))
                 elapsed = step.delay

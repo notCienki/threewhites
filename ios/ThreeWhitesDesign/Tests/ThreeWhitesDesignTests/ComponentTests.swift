@@ -11,6 +11,21 @@ import Testing
         #expect(MetricRow.usesVerticalLayout(.accessibility5) == true)
     }
 
+    @Test func heroNumberShrinksInsteadOfWrapping() {
+        let hero = TWTextStyle.metricHero.spec
+        #expect(hero.lineLimit == 1)
+        #expect(hero.minimumScaleFactor == 0.5)
+    }
+
+    @Test func heroUnitStacksAtAccessibilitySizes() {
+        #expect(MetricHero.stacksUnit(.large) == false)
+        #expect(MetricHero.stacksUnit(.accessibility1) == true)
+    }
+
+    @Test func rackPlatesAreComfortableTapTargets() {
+        #expect(RecordRackView.hitTargetWidth >= 44)
+    }
+
     @Test func chartBarHeightsAreRelativeToFastestRep() {
         #expect(RepVelocityChart.relativeHeights([0.52, 0.26]) == [1.0, 0.5])
     }

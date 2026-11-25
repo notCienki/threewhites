@@ -62,7 +62,7 @@ private struct LightsCatalog: View {
     var body: some View {
         CatalogPage {
             VStack(spacing: 28) {
-                LightsView(mode: modes[selected].1, size: 32)
+                LightsView(mode: modes[selected].1, size: 32, playsHaptics: true)
                     .id(replay)
                     .frame(height: 80)
                 LightsView(mode: modes[selected].1, size: 10, playsHaptics: false)

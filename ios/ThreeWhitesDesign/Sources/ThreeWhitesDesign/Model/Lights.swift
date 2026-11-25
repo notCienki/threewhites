@@ -26,3 +26,9 @@ public enum LightsTimeline {
         }
     }
 }
+
+public enum LightsPlayback {
+    public static func shouldPlay(_ mode: LightsMode, lastPlayed: LightsMode?) -> Bool {
+        mode != lastPlayed
+    }
+}

@@ -39,7 +39,9 @@ func textMeetsAA(theme: TWTheme) {
 @Test(arguments: [TWTheme.light, .dark])
 func dataColorsMeetGraphicsContrast(theme: TWTheme) {
     for zone in [TWColorToken.zoneFast, .zoneHeavy, .zoneNearFailure] {
-        #expect(contrastRatio(TWPalette.rgb(zone, theme), TWPalette.rgb(.background, theme)) >= 3.0)
+        for surface in [TWColorToken.background, .surface] {
+            #expect(contrastRatio(TWPalette.rgb(zone, theme), TWPalette.rgb(surface, theme)) >= 3.0)
+        }
     }
 }
 

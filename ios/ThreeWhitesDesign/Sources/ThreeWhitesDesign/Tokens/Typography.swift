@@ -8,6 +8,8 @@ public struct TWTypeSpec: Equatable, Sendable {
     public var tracking: CGFloat = 0
     public var uppercase = false
     public var monospacedDigits = false
+    public var lineLimit: Int?
+    public var minimumScaleFactor: CGFloat = 1
 }
 
 public enum TWTextStyle: CaseIterable, Sendable {
@@ -16,7 +18,8 @@ public enum TWTextStyle: CaseIterable, Sendable {
     public var spec: TWTypeSpec {
         switch self {
         case .metricHero:
-            TWTypeSpec(size: 82, weight: .light, width: .condensed, relativeTo: .largeTitle, monospacedDigits: true)
+            TWTypeSpec(size: 82, weight: .light, width: .condensed, relativeTo: .largeTitle,
+                       monospacedDigits: true, lineLimit: 1, minimumScaleFactor: 0.5)
         case .metricValue:
             TWTypeSpec(size: 19, weight: .semibold, width: .condensed, relativeTo: .title3, monospacedDigits: true)
         case .body:
@@ -50,6 +53,8 @@ private struct TWTextModifier: ViewModifier {
             .monospacedDigit(spec.monospacedDigits)
             .tracking(spec.tracking)
             .textCase(spec.uppercase ? .uppercase : nil)
+            .lineLimit(spec.lineLimit)
+            .minimumScaleFactor(spec.minimumScaleFactor)
     }
 }
 
