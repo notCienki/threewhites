@@ -24,6 +24,12 @@ public struct BarPathSample: Codable, Equatable, Sendable {
     public let time: Double
     public let x: Double
     public let y: Double
+
+    public init(time: Double, x: Double, y: Double) {
+        self.time = time
+        self.x = x
+        self.y = y
+    }
 }
 
 public struct AnalysisOptions: Sendable {
@@ -44,6 +50,12 @@ public struct RepAnalysis: Codable, Equatable, Sendable {
     public let phases: RepPhases
     public let metrics: RepMetrics
     public let verdict: RepVerdict?
+
+    public init(phases: RepPhases, metrics: RepMetrics, verdict: RepVerdict?) {
+        self.phases = phases
+        self.metrics = metrics
+        self.verdict = verdict
+    }
 }
 
 public struct SetAnalysis: Codable, Equatable, Sendable {
@@ -51,6 +63,13 @@ public struct SetAnalysis: Codable, Equatable, Sendable {
     public let metrics: SetMetrics
     public let timeRange: ClosedRange<Double>
     public let barPath: [BarPathSample]
+
+    public init(reps: [RepAnalysis], metrics: SetMetrics, timeRange: ClosedRange<Double>, barPath: [BarPathSample]) {
+        self.reps = reps
+        self.metrics = metrics
+        self.timeRange = timeRange
+        self.barPath = barPath
+    }
 }
 
 public struct AnalysisResult: Codable, Equatable, Sendable {
@@ -60,6 +79,15 @@ public struct AnalysisResult: Codable, Equatable, Sendable {
     public let notes: [AnalysisNote]
     public let fps: Double
     public let frameSize: CGSize
+
+    public init(sets: [SetAnalysis], trackingConfidence: Double, scaleAdjusted: Bool, notes: [AnalysisNote], fps: Double, frameSize: CGSize) {
+        self.sets = sets
+        self.trackingConfidence = trackingConfidence
+        self.scaleAdjusted = scaleAdjusted
+        self.notes = notes
+        self.fps = fps
+        self.frameSize = frameSize
+    }
 }
 
 public enum AnalysisOutcome: @unchecked Sendable {

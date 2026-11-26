@@ -8,6 +8,14 @@ public struct RepPhases: Equatable, Codable, Sendable {
     public let pauseStart: Int
     public let pauseEnd: Int
     public let end: Int
+
+    public init(start: Int, turn: Int, pauseStart: Int, pauseEnd: Int, end: Int) {
+        self.start = start
+        self.turn = turn
+        self.pauseStart = pauseStart
+        self.pauseEnd = pauseEnd
+        self.end = end
+    }
 }
 
 public enum RepSegmenter {

@@ -8,6 +8,11 @@ public struct RepVerdict: Equatable, Codable, Sendable {
     public let color: VerdictColor
     public let criteria: [CriterionResult]
 
+    public init(color: VerdictColor, criteria: [CriterionResult]) {
+        self.color = color
+        self.criteria = criteria
+    }
+
     public var failures: [CriterionResult] {
         criteria.filter { if case .failed = $0.outcome { true } else { false } }
     }

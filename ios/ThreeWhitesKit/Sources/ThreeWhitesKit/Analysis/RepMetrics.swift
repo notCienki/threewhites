@@ -4,6 +4,12 @@ public struct StickingPoint: Equatable, Codable, Sendable {
     public let heightAboveTurnMeters: Double
     public let fractionOfRange: Double
     public let minVelocity: Double
+
+    public init(heightAboveTurnMeters: Double, fractionOfRange: Double, minVelocity: Double) {
+        self.heightAboveTurnMeters = heightAboveTurnMeters
+        self.fractionOfRange = fractionOfRange
+        self.minVelocity = minVelocity
+    }
 }
 
 public struct RepMetrics: Equatable, Codable, Sendable {
@@ -14,6 +20,16 @@ public struct RepMetrics: Equatable, Codable, Sendable {
     public let meanVelocity: Double
     public let peakVelocity: Double
     public let stickingPoint: StickingPoint?
+
+    public init(rangeMeters: Double, eccentricSeconds: Double, pauseSeconds: Double, concentricSeconds: Double, meanVelocity: Double, peakVelocity: Double, stickingPoint: StickingPoint?) {
+        self.rangeMeters = rangeMeters
+        self.eccentricSeconds = eccentricSeconds
+        self.pauseSeconds = pauseSeconds
+        self.concentricSeconds = concentricSeconds
+        self.meanVelocity = meanVelocity
+        self.peakVelocity = peakVelocity
+        self.stickingPoint = stickingPoint
+    }
 
     static let stickingSmoothingSeconds = 0.15
     static let stickingDropRatio = 0.5
