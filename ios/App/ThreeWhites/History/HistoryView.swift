@@ -24,8 +24,8 @@ struct HistoryView: View {
                                 ForEach(day.rows) { row in
                                     HistoryRow(row: row) { app.open([row.liftSet]) }
                                         .listRowBackground(Color.tw(.surface))
-                                        .swipeActions {
-                                            Button("Usuń", role: .destructive) { pendingDelete = row.liftSet }
+                                        .contextMenu {
+                                            Button("Usuń", systemImage: "trash", role: .destructive) { pendingDelete = row.liftSet }
                                         }
                                 }
                             } header: {
