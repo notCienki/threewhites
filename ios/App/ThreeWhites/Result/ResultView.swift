@@ -17,6 +17,7 @@ struct ResultView: View {
     @State private var isConfirmingDiscard = false
     @State private var isConfirmingDelete = false
     @State private var revealedPlate: RecordPlate?
+    @State private var insights: [String] = []
 
     private var isSaved: Bool { liftSet.status == .saved }
 
@@ -74,7 +75,10 @@ struct ResultView: View {
         } message: {
             Text("Nagranie w galerii zostaje.")
         }
-        .onAppear(perform: prefill)
+        .onAppear {
+            prefill()
+            insights = TechniqueInsights.sentences(for: liftSet, history: app.savedSets())
+        }
     }
 
     @ViewBuilder
@@ -113,6 +117,20 @@ struct ResultView: View {
                     }
                     MetricRow("Ruch gryfu w poziomie",
                               value: TWFormat.centimeters(analysis.set.reps.map(\.metrics.horizontalDriftMeters).max() ?? 0))
+                    if analysis.set.reps.count > 1 {
+                        MetricRow("Rozrzut toru", value: TWFormat.centimeters(analysis.set.metrics.pathSpreadMeters))
+                    }
+                }
+            }
+            if !insights.isEmpty {
+                TWCard {
+                    VStack(alignment: .leading, spacing: 8) {
+                        TWLabel("Technika")
+                        ForEach(insights, id: \.self) { sentence in
+                            Text(sentence).twText(.body).foregroundStyle(Color.tw(.text))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 }
             }
             if !analysis.notes.isEmpty {
