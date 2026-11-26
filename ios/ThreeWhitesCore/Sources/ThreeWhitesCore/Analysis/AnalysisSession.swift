@@ -42,6 +42,9 @@ public final class AnalysisSession {
     @ObservationIgnored private let history: HistoryStore
     @ObservationIgnored private let videoURL: (VideoReference) async -> URL?
     @ObservationIgnored private var analysis: Task<Void, Never>?
+    @ObservationIgnored private var isAnalysing = false
+    /// Recordings whose analysis failed since launch; resuming skips them so they do not loop or block newer ones.
+    @ObservationIgnored private var failedThisRun: Set<UUID> = []
 
     public init(analyzer: any SetAnalyzing, context: ModelContext, history: HistoryStore,
                 videoURL: @escaping (VideoReference) async -> URL?) {
@@ -53,6 +56,7 @@ public final class AnalysisSession {
 
     /// Analyses a new or interrupted recording; returns when the analysis has finished or stopped.
     public func start(_ pending: PendingRecording) async {
+        guard !isAnalysing else { return }
         if pending.modelContext == nil { context.insert(pending) }
         try? context.save()
         recording = pending
@@ -61,8 +65,9 @@ public final class AnalysisSession {
 
     /// Picks up a recording whose analysis was interrupted (app closed, phone locked).
     public func resumePending() async {
-        guard phase == .idle || phase == .finished,
-              let oldest = try? context.fetch(FetchDescriptor<PendingRecording>(sortBy: [SortDescriptor(\.createdAt)])).first
+        guard !isAnalysing, phase == .idle || phase == .finished,
+              let oldest = try? context.fetch(FetchDescriptor<PendingRecording>(sortBy: [SortDescriptor(\.createdAt)]))
+                  .first(where: { !failedThisRun.contains($0.id) })
         else { return }
         await start(oldest)
     }
@@ -114,10 +119,12 @@ public final class AnalysisSession {
 
     /// Gives up on a recording without reps; the video itself stays where it is.
     public func discardRecording() throws {
+        let video = recording?.video
         if let recording { context.delete(recording) }
         try context.save()
         recording = nil
         phase = .finished
+        if let video { history.release(video) }
     }
 
     public func cancel() {
@@ -138,13 +145,18 @@ public final class AnalysisSession {
     private func analyse(_ pending: PendingRecording, seed: PlateSeed?) async {
         failure = nil
         phase = .analyzing(progress: 0)
+        isAnalysing = true
         let task = Task { await run(pending, seed: seed) }
         analysis = task
         await task.value
+        isAnalysing = false
     }
 
     private func run(_ pending: PendingRecording, seed: PlateSeed?) async {
         guard let url = await videoURL(pending.video) else {
+            context.delete(pending)
+            try? context.save()
+            recording = nil
             fail(.videoUnavailable)
             return
         }
@@ -164,6 +176,7 @@ public final class AnalysisSession {
         } catch is CancellationError {
             phase = .idle
         } catch {
+            failedThisRun.insert(pending.id)
             fail(.analysisFailed)
         }
     }
@@ -175,7 +188,7 @@ public final class AnalysisSession {
             return
         }
         let sets = stored.enumerated().map { index, analysis in
-            LiftSet(date: pending.createdAt, lift: pending.lift, mode: pending.mode, video: pending.video, analysis: analysis,
+            LiftSet(date: pending.createdAt.addingTimeInterval(analysis.set.timeRange.lowerBound), lift: pending.lift, mode: pending.mode, video: pending.video, analysis: analysis,
                     setIndex: index, setCount: stored.count, plateDiameterMeters: pending.plateDiameterMeters)
         }
         sets.forEach(context.insert)
@@ -203,13 +216,8 @@ public final class AnalysisSession {
     private func typicalRange(for lift: Lift, plate: Double) -> Double? {
         let ranges = ((try? history.savedSets()) ?? [])
             .filter { $0.lift == lift && $0.plateDiameterMeters == Self.standardPlateMeters }
-            .compactMap { $0.analysis.map { Self.median($0.set.reps.map(\.metrics.rangeMeters)) } }
+            .compactMap { $0.analysis.map { Statistics.median($0.set.reps.map(\.metrics.rangeMeters)) } }
         guard ranges.count >= Self.minSetsForTypicalRange else { return nil }
-        return Self.median(ranges)
-    }
-
-    private static func median(_ values: [Double]) -> Double {
-        let sorted = values.sorted()
-        return sorted.isEmpty ? 0 : sorted[sorted.count / 2]
+        return Statistics.median(ranges)
     }
 }

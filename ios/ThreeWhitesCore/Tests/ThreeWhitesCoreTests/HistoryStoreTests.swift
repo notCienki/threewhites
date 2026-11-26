@@ -80,4 +80,49 @@ import ThreeWhitesKit
         #expect(deleted == [.local(fileName: "a.mov")])
         #expect(try context.fetch(FetchDescriptor<LiftSet>()).isEmpty)
     }
+
+    @Test func deletingASetKeepsTheVideoOfItsSibling() throws {
+        let context = try inMemoryContext()
+        let shared = VideoReference.local(fileName: "two-sets.mov")
+        let first = insertSet(context, weight: 100, video: shared)
+        insertSet(context, at: monday + 30, weight: 100, video: shared)
+        var released: [VideoReference] = []
+        try HistoryStore(context: context, onDelete: { released.append($0) }).delete(first)
+        #expect(released.isEmpty)
+    }
+
+    @Test func deletingTheLastSetReleasesTheVideo() throws {
+        let context = try inMemoryContext()
+        let shared = VideoReference.local(fileName: "two-sets.mov")
+        let first = insertSet(context, weight: 100, video: shared)
+        let second = insertSet(context, at: monday + 30, weight: 100, video: shared)
+        var released: [VideoReference] = []
+        let store = HistoryStore(context: context, onDelete: { released.append($0) })
+        try store.delete(first)
+        try store.delete(second)
+        #expect(released == [shared])
+    }
+
+    @Test func discardingTheOnlyDraftReleasesItsVideo() throws {
+        let context = try inMemoryContext()
+        let draft = insertSet(context, video: .local(fileName: "d.mov"))
+        var released: [VideoReference] = []
+        try HistoryStore(context: context, onDelete: { released.append($0) }).discard(draft)
+        #expect(released == [.local(fileName: "d.mov")])
+    }
+
+    @Test func sharedGalleryCopyIsSettledOnceForAllItsSets() async throws {
+        let context = try inMemoryContext()
+        let shared = VideoReference.galleryPendingLocal(fileName: "s.mov")
+        let a = insertSet(context, weight: 100, video: shared)
+        let b = insertSet(context, at: monday + 30, weight: 100, video: shared)
+        var calls = 0
+        await HistoryStore(context: context).settleGalleryCopies { reference in
+            calls += 1
+            return reference == shared ? .gallery(assetID: "G") : reference
+        }
+        #expect(calls == 1)
+        #expect(a.video == .gallery(assetID: "G"))
+        #expect(b.video == .gallery(assetID: "G"))
+    }
 }

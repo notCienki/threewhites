@@ -19,6 +19,8 @@ public final class LiftSet {
     public var setIndex: Int
     public var setCount: Int
     public var plateDiameterMeters: Double
+    /// Decoded once: lists and the result screen read the analysis many times.
+    @Transient @ObservationIgnored private var decoded: StoredSetAnalysis?
 
     public init(date: Date, lift: Lift, mode: AnalysisMode, video: VideoReference, analysis: StoredSetAnalysis,
                 setIndex: Int, setCount: Int, plateDiameterMeters: Double = 0.45) {
@@ -53,6 +55,9 @@ public final class LiftSet {
 
     /// `nil` only if the stored data is damaged; screens then show the set without its details.
     public var analysis: StoredSetAnalysis? {
-        try? JSONDecoder().decode(StoredSetAnalysis.self, from: analysisData)
+        if let decoded { return decoded }
+        let value = try? JSONDecoder().decode(StoredSetAnalysis.self, from: analysisData)
+        decoded = value
+        return value
     }
 }

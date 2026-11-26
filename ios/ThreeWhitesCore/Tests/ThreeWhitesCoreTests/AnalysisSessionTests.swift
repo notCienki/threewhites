@@ -23,12 +23,13 @@ import ThreeWhitesKit
 
     @Test func analysisCreatesOneDraftPerSet() async throws {
         let context = try inMemoryContext()
-        let s = session(FakeAnalyzer([done([sampleSet(), sampleSet(velocities: [0.3, 0.28])])]), context)
+        let s = session(FakeAnalyzer([done([sampleSet(), sampleSet(velocities: [0.3, 0.28], start: 40)])]), context)
         await s.start(pending())
         guard case .results(let sets, let current) = s.phase else { Issue.record("\(s.phase)"); return }
         #expect(current == 0)
         #expect(sets.map(\.setIndex) == [0, 1])
-        #expect(sets.allSatisfy { $0.setCount == 2 && $0.status == .draft && $0.date == monday })
+        #expect(sets.allSatisfy { $0.setCount == 2 && $0.status == .draft })
+        #expect(sets.map(\.date) == [monday + 2, monday + 40])
         #expect(try pendingCount(context) == 0)
         #expect(try HistoryStore(context: context).drafts().count == 2)
     }
@@ -193,5 +194,81 @@ import ThreeWhitesKit
         let s = session(FakeAnalyzer([]), context)
         s.review([draft])
         #expect(s.phase == .results(sets: [draft], current: 0))
+    }
+
+    // MARK: Final review fixes
+
+    @Test func resumeDuringStartDoesNotAnalyseTwice() async throws {
+        let context = try inMemoryContext()
+        let analyzer = FakeAnalyzer([done([sampleSet()]), done([sampleSet()])])
+        analyzer.delay = .milliseconds(200)
+        let s = session(analyzer, context)
+        let recording = pending()
+        let started = Task { await s.start(recording) }
+        try await Task.sleep(for: .milliseconds(20))
+        await s.resumePending()
+        await started.value
+        #expect(analyzer.recordedCalls.count == 1)
+        #expect(try HistoryStore(context: context).drafts().count == 1)
+    }
+
+    @Test func secondStartWhileAnalysingIsIgnored() async throws {
+        let context = try inMemoryContext()
+        let analyzer = FakeAnalyzer([done([sampleSet()]), done([sampleSet()])])
+        analyzer.delay = .milliseconds(200)
+        let s = session(analyzer, context)
+        let recording = pending()
+        let first = Task { await s.start(recording) }
+        try await Task.sleep(for: .milliseconds(20))
+        await s.start(recording)
+        await first.value
+        #expect(analyzer.recordedCalls.count == 1)
+    }
+
+    @Test func unavailableVideoDropsThePending() async throws {
+        let context = try inMemoryContext()
+        let s = session(FakeAnalyzer([]), context, video: nil)
+        await s.start(pending())
+        #expect(s.failure == .videoUnavailable)
+        #expect(try pendingCount(context) == 0)
+    }
+
+    @Test func failingPendingDoesNotBlockNewerOnes() async throws {
+        let context = try inMemoryContext()
+        let broken = pending()
+        context.insert(broken)
+        let newer = PendingRecording(createdAt: monday + 60, lift: .squat, mode: .training, video: .gallery(assetID: "W"),
+                                     plateDiameterMeters: 0.45)
+        context.insert(newer)
+        try context.save()
+        let analyzer = FakeAnalyzer([.failure(FakeError()), done([sampleSet()])])
+        let s = session(analyzer, context)
+        await s.resumePending()
+        #expect(s.failure == .analysisFailed)
+        s.reset()
+        await s.resumePending()
+        guard case .results(let sets, _) = s.phase else { Issue.record("\(s.phase)"); return }
+        #expect(sets.first?.lift == .squat)
+    }
+
+    @Test func setsFromOneVideoGetDistinctDates() async throws {
+        let context = try inMemoryContext()
+        let s = session(FakeAnalyzer([done([sampleSet(), sampleSet(start: 30)])]), context)
+        await s.start(pending())
+        guard case .results(let sets, _) = s.phase else { Issue.record(); return }
+        #expect(sets[0].date != sets[1].date)
+        #expect(sets[0].date < sets[1].date)
+    }
+
+    @Test func discardingARecordingReleasesItsLocalFile() async throws {
+        let context = try inMemoryContext()
+        var released: [VideoReference] = []
+        let history = HistoryStore(context: context, onDelete: { released.append($0) })
+        let s = AnalysisSession(analyzer: FakeAnalyzer([done([], notes: [.noRepsFound])]), context: context, history: history,
+                                videoURL: { _ in URL(fileURLWithPath: "/tmp/x.mov") })
+        await s.start(PendingRecording(createdAt: monday, lift: .bench, mode: .training, video: .local(fileName: "a.mov"),
+                                       plateDiameterMeters: 0.45))
+        try s.discardRecording()
+        #expect(released == [.local(fileName: "a.mov")])
     }
 }

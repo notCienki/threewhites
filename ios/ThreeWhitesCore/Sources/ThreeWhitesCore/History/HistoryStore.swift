@@ -13,6 +13,7 @@ public struct DaySection: Identifiable {
 public final class HistoryStore {
     private let context: ModelContext
     private let onDelete: (VideoReference) -> Void
+    private var isSettling = false
 
     public init(context: ModelContext, onDelete: @escaping (VideoReference) -> Void = { _ in }) {
         self.context = context
@@ -27,8 +28,10 @@ public final class HistoryStore {
     }
 
     public func discard(_ set: LiftSet) throws {
+        let video = set.video
         context.delete(set)
         try context.save()
+        release(video)
     }
 
     public func update(_ set: LiftSet, weightKg: Double, reps: Int) throws {
@@ -38,9 +41,25 @@ public final class HistoryStore {
     }
 
     public func delete(_ set: LiftSet) throws {
-        onDelete(set.video)
+        let video = set.video
         context.delete(set)
         try context.save()
+        release(video)
+    }
+
+    /// Lets go of a recording once no set or pending analysis refers to it any more (sets of one video share it).
+    public func release(_ video: VideoReference) {
+        guard references(to: video) == 0 else { return }
+        onDelete(video)
+    }
+
+    private func references(to video: VideoReference) -> Int {
+        let (kind, value) = video.storage
+        let sets = (try? context.fetchCount(FetchDescriptor<LiftSet>(
+            predicate: #Predicate { $0.videoKind == kind && $0.videoValue == value }))) ?? 0
+        let pending = (try? context.fetchCount(FetchDescriptor<PendingRecording>(
+            predicate: #Predicate { $0.videoKind == kind && $0.videoValue == value }))) ?? 0
+        return sets + pending
     }
 
     public func days(calendar: Calendar = .current) throws -> [DaySection] {
@@ -63,6 +82,24 @@ public final class HistoryStore {
 
     public func suggestedWeight(for lift: Lift) throws -> Double? {
         try latestByLift()[lift]?.weightKg
+    }
+
+    /// Retries gallery copies that failed before, once per file, updating every set and pending analysis that
+    /// shares it. Runs one at a time: overlapping calls would save the same file twice.
+    public func settleGalleryCopies(_ settle: (VideoReference) async -> VideoReference) async {
+        guard !isSettling else { return }
+        isSettling = true
+        defer { isSettling = false }
+        let kind = VideoReference.galleryPendingLocal(fileName: "").storage.kind
+        let sets = (try? context.fetch(FetchDescriptor<LiftSet>(predicate: #Predicate { $0.videoKind == kind }))) ?? []
+        let pending = (try? context.fetch(FetchDescriptor<PendingRecording>(predicate: #Predicate { $0.videoKind == kind }))) ?? []
+        var settled: [VideoReference: VideoReference] = [:]
+        for reference in sets.map(\.video) + pending.map(\.video) where settled[reference] == nil {
+            settled[reference] = await settle(reference)
+        }
+        for set in sets { set.video = settled[set.video] ?? set.video }
+        for recording in pending { recording.video = settled[recording.video] ?? recording.video }
+        try? context.save()
     }
 
     /// Saved sets, newest first.

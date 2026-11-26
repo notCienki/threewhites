@@ -61,4 +61,19 @@ import ThreeWhitesKit
         let set = insertSet(context, weight: 120, reps: 3, spread: 0.024)
         #expect(TechniqueInsights.sentences(for: set, history: [set]) == ["Tor gryfu rozjeżdżał się między powtórzeniami (rozrzut 2 cm)."])
     }
+
+    @Test func twoSimilarSetsAreNotEnoughForSpeed() throws {
+        let context = try inMemoryContext()
+        let past = [insertSet(context, at: monday - day, weight: 120, reps: 3, velocities: [0.41, 0.36, 0.3]),
+                    insertSet(context, at: monday - 2 * day, weight: 120, reps: 3, velocities: [0.43, 0.36, 0.3]),
+                    insertSet(context, at: monday - 3 * day, weight: 150, reps: 3, velocities: [0.3, 0.25, 0.2])]
+        let set = insertSet(context, weight: 120, reps: 3, velocities: [0.5, 0.45, 0.4])
+        #expect(!TechniqueInsights.sentences(for: set, history: past + [set]).contains { $0.contains("niż zwykle przy tym ciężarze") })
+    }
+
+    @Test func medianOfAnEvenCountAveragesTheMiddlePair() {
+        #expect(Statistics.median([0.40, 0.50]) == 0.45)
+        #expect(Statistics.median([3, 1, 2]) == 2)
+        #expect(Statistics.median([]) == 0)
+    }
 }

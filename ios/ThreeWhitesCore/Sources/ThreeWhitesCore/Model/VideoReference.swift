@@ -1,7 +1,7 @@
 import Foundation
 
 /// Where a set's recording lives. `galleryPendingLocal` is a local file still waiting to be copied to the gallery.
-public enum VideoReference: Codable, Equatable, Sendable {
+public enum VideoReference: Codable, Hashable, Sendable {
     case gallery(assetID: String)
     case local(fileName: String)
     case galleryPendingLocal(fileName: String)
