@@ -4,7 +4,7 @@ import ThreeWhitesDesign
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
-    @State private var tab = UserDefaults.standard.string(forKey: "startTab") == "history" ? AppTab.history : .training
+    @State private var tab = AppTab(rawValue: UserDefaults.standard.string(forKey: "startTab") ?? "") ?? .training
 
     var body: some View {
         @Bindable var model = model
@@ -14,6 +14,9 @@ struct RootView: View {
             }
             Tab("Historia", systemImage: "clock.arrow.circlepath", value: AppTab.history) {
                 HistoryView()
+            }
+            Tab("Profil", systemImage: "person.crop.circle", value: AppTab.profile) {
+                ProfileView()
             }
         }
         .tint(Color.tw(.text))
@@ -29,6 +32,6 @@ struct RootView: View {
     }
 }
 
-enum AppTab: Hashable {
-    case training, history
+enum AppTab: String, Hashable {
+    case training, history, profile
 }
