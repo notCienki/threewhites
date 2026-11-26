@@ -25,11 +25,11 @@ public enum PoseExtractor {
         return result
     }
 
-    /// The person whose hands (bench, deadlift) or shoulders (squat) are at the height of the bar,
-    /// or the most completely detected person when the bar is unknown. Seen from the side the bar is
+    /// The person whose hands (bench, deadlift) or shoulders (squat) are at the height of the bar;
+    /// nobody when the bar is unknown, since a bystander must never be judged. Seen from the side the bar is
     /// horizontal and tracked at the plate, so only the vertical distance says who holds it.
     static func lifter(among people: [PoseFrame], bar: CGPoint?, lift: Lift) -> PoseFrame? {
-        guard let bar else { return people.max { $0.joints.count < $1.joints.count } }
+        guard let bar else { return nil }
         let contact: [Joint] = lift == .squat ? [.leftShoulder, .rightShoulder] : [.leftWrist, .rightWrist]
         return people
             .filter { distance($0, to: bar, using: contact) <= maxContactDistance }

@@ -64,4 +64,11 @@ import Testing
         let x: [Double] = [0, 1, 0.9, 1.05, 0, 0.3, 0.1]
         #expect(RepSegmenter.peaks(x, minProminence: 0.5, minDistance: 1) == [3])
     }
+
+    @Test func repEndsWhenTheBarStopsAtLockoutNotAtALaterDrift() {
+        let signal = benchRepWithDriftAfterLockout()
+        let rep = RepSegmenter.reps(in: signal, lift: .bench)[0]
+        let lockoutFrame = Int((1 + 0.5 + 1 + 0.8 + 0.5 + 1.0) * 60)
+        #expect(abs(rep.end - lockoutFrame) < Int(0.2 * 60))
+    }
 }

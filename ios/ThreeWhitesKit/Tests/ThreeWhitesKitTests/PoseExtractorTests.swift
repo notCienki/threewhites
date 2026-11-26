@@ -29,10 +29,8 @@ import Testing
         #expect(chosen?.joints.count == lifter.joints.count)
     }
 
-    @Test func withoutTheBarTheMostCompletePersonWins() {
-        let partial = PoseFrame(frameIndex: 0, joints: [.nose: CGPoint(x: 10, y: 10)])
-        let chosen = PoseExtractor.lifter(among: [partial, sidePose(frame: 0)], bar: nil, lift: .bench)
-        #expect(chosen?.joints.count == sidePose(frame: 0).joints.count)
+    @Test func withoutTheBarNobodyIsJudged() {
+        #expect(PoseExtractor.lifter(among: [sidePose(frame: 0)], bar: nil, lift: .bench) == nil)
     }
 
     @Test func nobodyAtTheHeightOfTheBarMeansNoLifter() {

@@ -17,6 +17,18 @@ import Testing
         #expect(result.trackingConfidence > 0.8)
     }
 
+    @Test func rescaledAnalysisIsLessConfident() async throws {
+        let url = try await TestVideo.benchLikeDisk(reps: 2)
+        let typical = 0.41 * 0.75
+        let rescaled = try await LiftAnalyzer().analyze(url, options: AnalysisOptions(lift: .bench, mode: .training, typicalRangeMeters: typical),
+                                                        seed: TestVideo.benchSeed) { _ in }
+        guard case .done(let plain) = try await analyze(url, mode: .training, seed: TestVideo.benchSeed),
+              case .done(let adjusted) = rescaled else { Issue.record(); return }
+        #expect(adjusted.scaleAdjusted)
+        #expect(adjusted.sets.first?.reps.allSatisfy { abs($0.metrics.rangeMeters - typical) < 0.02 } == true)
+        #expect(adjusted.trackingConfidence < plain.trackingConfidence * 0.9)
+    }
+
     @Test func trainingModeHasNoVerdict() async throws {
         guard case .done(let result) = try await analyze(try await TestVideo.benchLikeDisk(reps: 1), mode: .training,
                                                          seed: TestVideo.benchSeed) else { Issue.record(); return }
@@ -58,5 +70,15 @@ import Testing
         #expect(LiftAnalyzer.isReliable(rep, points: blurred))
         #expect(!LiftAnalyzer.isReliable(rep, points: poor))
         #expect(!LiftAnalyzer.isReliable(rep, points: gappy))
+    }
+
+    @Test func barPositionIsInterpolatedAcrossShortGaps() {
+        var points = (0..<60).map { TrackedPoint(x: 100, y: Double($0), score: 0.9) as TrackedPoint? }
+        for index in 20..<30 { points[index] = nil }
+        var lost = points
+        for index in 20..<50 { lost[index] = nil }
+        let bar = LiftAnalyzer.barPosition(Trajectory(fps: 60, frameWidth: 540, plateRadiusPx: 80, points: points))
+        #expect(bar(25).map { abs($0.y - 25) < 0.01 } == true)
+        #expect(LiftAnalyzer.barPosition(Trajectory(fps: 60, frameWidth: 540, plateRadiusPx: 80, points: lost))(35) == nil)
     }
 }

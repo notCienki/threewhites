@@ -8,6 +8,7 @@ public enum PoseCriteria {
     static let lockedKneeAngle = 170.0
     static let lockedElbowAngle = 165.0
     static let supportStallSeconds = 0.25
+    static let hitchKneeDrop = 10.0
     static let stillSpeed = 0.04
 
     public static func isSideView(_ pose: PoseFrame) -> Bool {
@@ -19,16 +20,26 @@ public enum PoseCriteria {
         return abs(shoulders[0].x - shoulders[1].x) < sideViewShoulderRatio * torso
     }
 
+    static let topHoldSeconds = 0.5
+    static let topTolerance = 0.005
+
+    /// Where the bar tops out after the rep: lockout is judged there, not on the way up.
+    static func lockoutFrame(_ rep: RepPhases, in signal: BarSignal) -> Int {
+        let window = rep.end...min(signal.height.count - 1, rep.end + Int(topHoldSeconds * signal.fps))
+        guard let top = window.compactMap({ signal.height[$0] }).max() else { return rep.end }
+        return window.first { (signal.height[$0] ?? -.infinity) >= top - topTolerance } ?? rep.end
+    }
+
     public static func evaluate(lift: Lift, rep: RepPhases, signal: BarSignal, poses: [PoseFrame],
                                 bar: @escaping (Int) -> CGPoint?) -> [CriterionResult] {
         let judge = Judge(rep: rep, signal: signal, poses: poses, bar: bar)
         switch lift {
         case .squat:
-            return [judge.squatDepth(), judge.kneesLocked(.squatKneesLocked, at: [rep.start, rep.end])]
+            return [judge.squatDepth(), judge.kneesLocked(.squatKneesLocked, at: [rep.start, judge.lockout])]
         case .bench:
             return [judge.elbowsBelowShoulders(), judge.benchLockout()]
         case .deadlift:
-            return [judge.kneesLocked(.deadliftKneesLocked, at: [rep.end]), judge.shouldersBack(), judge.thighSupport()]
+            return [judge.kneesLocked(.deadliftKneesLocked, at: [judge.lockout]), judge.shouldersBack(), judge.thighSupport()]
         }
     }
 
@@ -37,6 +48,8 @@ public enum PoseCriteria {
         let signal: BarSignal
         let poses: [PoseFrame]
         let bar: (Int) -> CGPoint?
+
+        var lockout: Int { PoseCriteria.lockoutFrame(rep, in: signal) }
 
         func squatDepth() -> CriterionResult {
             judged(.squatDepth, at: rep.turn) { p in
@@ -76,7 +89,7 @@ public enum PoseCriteria {
         }
 
         func benchLockout() -> CriterionResult {
-            judged(.benchLockout, at: rep.end) { p in
+            judged(.benchLockout, at: lockout) { p in
                 guard let angle = p.angle(.shoulder, .elbow, .wrist) else { return nil }
                 return angle >= lockedElbowAngle
                     ? .passed(note: nil)
@@ -85,38 +98,46 @@ public enum PoseCriteria {
         }
 
         func shouldersBack() -> CriterionResult {
-            judged(.deadliftShouldersBack, at: rep.end) { p in
-                guard let shoulder = p.point(.shoulder), let facing = p.facing, let barPoint = bar(rep.end) else { return nil }
+            judged(.deadliftShouldersBack, at: lockout) { p in
+                guard let shoulder = p.point(.shoulder), let facing = p.facing, let barPoint = bar(lockout) else { return nil }
                 return (shoulder.x - barPoint.x) * facing > 0
                     ? .failed(reason: String(localized: "Barki przed gryfem", bundle: .module))
                     : .passed(note: nil)
             }
         }
 
-        /// A stall between knee and hip height followed by further lifting means the bar rested on the thighs.
+        /// Resting the bar on the thighs shows as a stall between knee and hip height while the knees bend again
+        /// to wedge under it; a stall with the legs still extending is a legal slow grind.
         func thighSupport() -> CriterionResult {
-            guard let stall = stallFrame() else { return CriterionResult(.deadliftNoThighSupport, .passed(note: nil)) }
-            return judged(.deadliftNoThighSupport, at: stall) { p in
-                guard let hip = p.point(.hip), let knee = p.point(.knee), let barPoint = bar(stall) else { return nil }
-                let onThighs = barPoint.y > min(hip.y, knee.y) && barPoint.y < max(hip.y, knee.y)
-                return onThighs
+            guard let stall = stall() else { return CriterionResult(.deadliftNoThighSupport, .passed(note: nil)) }
+            let middle = (stall.lowerBound + stall.upperBound) / 2
+            let tolerance = max(3, Int(0.1 * signal.fps))
+            return judged(.deadliftNoThighSupport, at: middle) { p in
+                guard let hip = p.point(.hip), let knee = p.point(.knee), let barPoint = bar(middle) else { return nil }
+                guard barPoint.y > min(hip.y, knee.y), barPoint.y < max(hip.y, knee.y) else { return .passed(note: nil) }
+                let angles = poses.filter { ($0.frameIndex >= stall.lowerBound - tolerance) && $0.frameIndex <= stall.upperBound }
+                    .sorted { $0.frameIndex < $1.frameIndex }
+                    .compactMap { $0.angle(.hip, .knee, .ankle) }
+                guard angles.count >= 2, let first = angles.first, let lowest = angles.min() else { return nil }
+                return first - lowest >= hitchKneeDrop
                     ? .failed(reason: String(localized: "Gryf podparty na udach", bundle: .module))
                     : .passed(note: nil)
             }
         }
 
-        private func stallFrame() -> Int? {
+        private func stall() -> ClosedRange<Int>? {
             let base = signal.height[rep.start] ?? 0
             let range = (signal.height[rep.end] ?? 0) - base
             let minimum = max(1, Int(supportStallSeconds * signal.fps))
             var run = 0
+            var longest: ClosedRange<Int>?
             for index in rep.start...rep.end {
                 let h = (signal.height[index] ?? 0) - base
                 let midway = h > 0.1 * range && h < 0.9 * range
                 run = midway && abs(signal.velocity[index] ?? .infinity) < stillSpeed ? run + 1 : 0
-                if run >= minimum { return index - run / 2 }
+                if run >= minimum, run > longest?.count ?? 0 { longest = (index - run + 1)...index }
             }
-            return nil
+            return longest
         }
 
         /// Runs `assess` on the pose nearest to `frame`, reporting what made the criterion impossible to judge.

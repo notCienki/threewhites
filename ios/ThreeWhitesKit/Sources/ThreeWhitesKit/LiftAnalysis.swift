@@ -51,6 +51,7 @@ public actor LiftAnalyzer {
     static let minRepScore = 0.6
     static let minRepCoverage = 0.8
     static let deadliftPoseStepSeconds = 0.25
+    static let rescaledConfidence = 0.8
 
     public init() {}
 
@@ -75,8 +76,10 @@ public actor LiftAnalyzer {
         var diameter = options.plateDiameterMeters
         var signal = TrajectoryCleaner.signal(from: trajectory, plateDiameterMeters: diameter)
         var candidates = RepSegmenter.reps(in: signal, lift: options.lift)
+        let firstSet = SetSegmenter.sets(candidates.filter { Self.isReliable($0, points: trajectory.points) },
+                                         in: signal, lift: options.lift).first ?? []
         let calibration = ScaleCalibrator.calibrated(metersPerPixel: signal.metersPerPixel,
-                                                     measuredRange: Self.medianRange(candidates, in: signal, lift: options.lift),
+                                                     measuredRange: Self.medianRange(firstSet, in: signal, lift: options.lift),
                                                      typicalRange: options.typicalRangeMeters)
         if calibration.adjusted {
             diameter *= calibration.metersPerPixel / signal.metersPerPixel
@@ -88,11 +91,11 @@ public actor LiftAnalyzer {
         if reps.count < candidates.count {
             notes.append(String(localized: "Pominięto ruch z zasłoniętym talerzem", bundle: .module))
         }
-        let groups = SetSegmenter.sets(reps, in: signal)
-        let confidence = Self.trackingConfidence(groups, points: trajectory.points)
+        let groups = SetSegmenter.sets(reps, in: signal, lift: options.lift)
+        let confidence = Self.trackingConfidence(groups, points: trajectory.points) * (calibration.adjusted ? Self.rescaledConfidence : 1)
 
         let poses = options.mode == .ipf
-            ? try await PoseExtractor.poses(reader: reader, frames: Self.poseFrames(reps, lift: options.lift, fps: signal.fps),
+            ? try await PoseExtractor.poses(reader: reader, frames: Self.poseFrames(reps, lift: options.lift, signal: signal),
                                             lift: options.lift, nearBar: Self.barPosition(trajectory))
             : []
         progress(0.95)
@@ -152,17 +155,28 @@ public actor LiftAnalyzer {
         return Double(tracked.count) / Double(all.count) * tracked.map(\.score).reduce(0, +) / Double(tracked.count)
     }
 
-    private static func poseFrames(_ reps: [RepPhases], lift: Lift, fps: Double) -> [Int] {
-        let step = max(1, Int(deadliftPoseStepSeconds * fps))
+    private static func poseFrames(_ reps: [RepPhases], lift: Lift, signal: BarSignal) -> [Int] {
+        let step = max(1, Int(deadliftPoseStepSeconds * signal.fps))
         let frames = reps.flatMap { rep in
-            [rep.start, rep.turn, rep.end] + (lift == .deadlift ? Array(Swift.stride(from: rep.start, to: rep.end, by: step)) : [])
+            [rep.start, rep.turn, rep.end, PoseCriteria.lockoutFrame(rep, in: signal)]
+                + (lift == .deadlift ? Array(Swift.stride(from: rep.start, to: rep.end, by: step)) : [])
         }
         return Array(Set(frames)).sorted()
     }
 
-    private static func barPosition(_ trajectory: Trajectory) -> @Sendable (Int) -> CGPoint? {
+    /// Plate centre per frame, bridging gaps up to the cleaner's limit so a briefly lost plate still identifies the lifter.
+    static func barPosition(_ trajectory: Trajectory) -> @Sendable (Int) -> CGPoint? {
         let points = trajectory.points
-        return { index in points.indices.contains(index) ? points[index].map { CGPoint(x: $0.x, y: $0.y) } : nil }
+        let maxGap = Int(TrajectoryCleaner.maxGapSeconds * trajectory.fps)
+        return { index in
+            guard points.indices.contains(index) else { return nil }
+            if let point = points[index] { return CGPoint(x: point.x, y: point.y) }
+            guard let before = points[max(0, index - maxGap - 1)..<index].lastIndex(where: { $0 != nil }),
+                  let after = points[(index + 1)..<min(points.count, index + maxGap + 2)].firstIndex(where: { $0 != nil }),
+                  after - before - 1 <= maxGap, let a = points[before], let b = points[after] else { return nil }
+            let t = Double(index - before) / Double(after - before)
+            return CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)
+        }
     }
 
     private static func verdict(_ rep: RepPhases, signal: BarSignal, poses: [PoseFrame], trajectory: Trajectory,

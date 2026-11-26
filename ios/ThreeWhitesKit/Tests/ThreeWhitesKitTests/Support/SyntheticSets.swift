@@ -102,7 +102,7 @@ func twoSetsSignal(restSeconds: Double) -> BarSignal {
 
 func firstSet(_ fixture: String, lift: Lift = .bench) -> (signal: BarSignal, reps: [RepPhases]) {
     let signal = TrajectoryCleaner.signal(from: Fixture.load(fixture))
-    return (signal, SetSegmenter.sets(RepSegmenter.reps(in: signal, lift: lift), in: signal).first ?? [])
+    return (signal, SetSegmenter.sets(RepSegmenter.reps(in: signal, lift: lift), in: signal, lift: lift).first ?? [])
 }
 
 func measureFirst(_ fixture: String) -> RepMetrics {
@@ -188,4 +188,22 @@ func isFailed(_ outcome: CriterionOutcome?) -> Bool {
 func fixtureCriteria(_ fixture: String) -> [CriterionResult] {
     let set = firstSet(fixture)
     return BarPathCriteria.evaluate(set.reps[0], in: set.signal, lift: .bench)
+}
+
+/// Bench rep whose bar settles 1.5 cm after lockout and then drifts above the lockout before the rerack.
+func benchRepWithDriftAfterLockout() -> BarSignal {
+    var p = HeightProfile()
+    p.hold(1)
+    p.move(to: 0.15, in: 0.5)
+    p.hold(1)
+    p.glide(to: -0.26, in: 0.8)
+    p.hold(0.5)
+    p.move(to: 0.15, in: 1.0)
+    p.move(to: 0.135, in: 0.2)
+    p.hold(0.5)
+    p.move(to: 0.16, in: 0.6)
+    p.hold(0.5)
+    p.move(to: 0, in: 0.5)
+    p.hold(1)
+    return p.signal
 }

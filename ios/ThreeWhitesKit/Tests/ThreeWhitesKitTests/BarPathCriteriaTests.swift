@@ -57,4 +57,14 @@ import Testing
         #expect(Set(criteria(benchRep(pause: 0.7), lift: .bench).map(\.criterion)) == [.benchMotionlessPause, .benchNoSinking, .benchNoDownwardPress])
         #expect(criteria(squatRep(doubleBounce: false), lift: .squat).map(\.criterion) == [.squatNoDownwardAscent])
     }
+
+    @Test func settlingAfterLockoutIsNotADownwardPress() {
+        #expect(!isFailed(outcome(.benchNoDownwardPress, in: criteria(benchRepWithDriftAfterLockout(), lift: .bench))))
+    }
+
+    @Test func fixture6878HasNoFalseDownwardPress() {
+        let set = firstSet("bench-6878")
+        let failed = set.reps.filter { isFailed(outcome(.benchNoDownwardPress, in: BarPathCriteria.evaluate($0, in: set.signal, lift: .bench))) }
+        #expect(failed.isEmpty)
+    }
 }

@@ -31,7 +31,7 @@ import Testing
     @Test(arguments: [(Recordings.bench6765, "bench-6765"), (Recordings.bench6878, "bench-6878")])
     func everyRepOfALongSetIsKept(url: URL, fixture: String) async throws {
         let result = try #require(try await analyze(url, fixture: fixture, mode: .training))
-        let expected = SetSegmenter.sets(reps(fixture), in: TrajectoryCleaner.signal(from: Fixture.load(fixture))).map(\.count)
+        let expected = SetSegmenter.sets(reps(fixture), in: TrajectoryCleaner.signal(from: Fixture.load(fixture)), lift: .bench).map(\.count)
         #expect(result.sets.map(\.reps.count) == expected)
     }
 }

@@ -73,7 +73,7 @@ import Testing
         #expect(isFailed(poseOutcome(.deadliftShouldersBack, lift: .deadlift, signal: s, rep: rep, poses: ahead)))
     }
 
-    @Test func deadliftThighSupportFails() {
+    private func stalledDeadlift() -> (BarSignal, RepPhases) {
         var p = HeightProfile()
         p.hold(1.5)
         p.move(to: 0.3, in: 0.6)
@@ -83,9 +83,39 @@ import Testing
         p.move(to: 0, in: 0.8)
         p.hold(1)
         let s = p.signal
-        let rep = RepSegmenter.reps(in: s, lift: .deadlift)[0]
-        let poses = (rep.start...rep.end).map { sidePose(frame: $0) }
+        return (s, RepSegmenter.reps(in: s, lift: .deadlift)[0])
+    }
+
+    @Test func deadliftHitchedOnTheThighsFails() {
+        let (s, rep) = stalledDeadlift()
+        let rebend = Int(2.3 * 60)...Int(2.5 * 60)
+        let poses = (rep.start...rep.end).map { sidePose(frame: $0, kneeAngle: rebend.contains($0) ? 150 : 175) }
         #expect(isFailed(poseOutcome(.deadliftNoThighSupport, lift: .deadlift, signal: s, rep: rep, poses: poses,
                                      bar: { _ in CGPoint(x: 260, y: 425) })))
+    }
+
+    @Test func slowDeadliftGrindIsNotThighSupport() {
+        let (s, rep) = stalledDeadlift()
+        let poses = (rep.start...rep.end).map { sidePose(frame: $0, kneeAngle: 175) }
+        #expect(poseOutcome(.deadliftNoThighSupport, lift: .deadlift, signal: s, rep: rep, poses: poses,
+                            bar: { _ in CGPoint(x: 260, y: 425) }) == .passed(note: nil))
+    }
+
+    @Test func benchLockoutIsJudgedWhereTheBarTopsOut() {
+        var p = HeightProfile()
+        p.hold(1)
+        p.move(to: 0.15, in: 0.5)
+        p.hold(1)
+        p.glide(to: -0.26, in: 0.8)
+        p.hold(0.5)
+        p.move(to: 0.15, in: 1.0)
+        p.glide(to: 0.165, in: 0.4)
+        p.hold(1)
+        p.move(to: 0, in: 0.5)
+        p.hold(1)
+        let s = p.signal
+        let rep = RepSegmenter.reps(in: s, lift: .bench)[0]
+        let poses = [sidePose(frame: rep.end, elbowAngle: 155)] + (rep.end + 12...rep.end + 40).map { sidePose(frame: $0) }
+        #expect(poseOutcome(.benchLockout, lift: .bench, signal: s, rep: rep, poses: poses) == .passed(note: nil))
     }
 }

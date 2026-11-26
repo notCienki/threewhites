@@ -19,6 +19,7 @@ public enum RepSegmenter {
     static let minRepSpacingSeconds = 0.8
     static let searchSeconds = 6.0
     static let rackTolerance = 0.03
+    static let lockoutRise = 0.02
 
     public static func reps(in signal: BarSignal, lift: Lift) -> [RepPhases] {
         switch lift {
@@ -51,9 +52,25 @@ public enum RepSegmenter {
             while start > topBefore, (s.velocity[start - 1] ?? 0) < -movingSpeed { start -= 1 }
             var end = pauseEnd
             while end < topAfter, (h[end] ?? 0) < finalTop - topTolerance { end += 1 }
+            if let lockout = lockout(after: pauseEnd, before: end, in: s) { end = lockout }
 
             guard (h[end] ?? 0) - bottomHeight >= minRange else { return nil }
             return RepPhases(start: start, turn: bottom, pauseStart: pauseStart, pauseEnd: pauseEnd, end: end)
+        }
+    }
+
+    /// The press ends where the bar first stops rising for good: anything it does afterwards
+    /// (settling, drifting, walking to the rack) is not part of the rep.
+    private static func lockout(after pauseEnd: Int, before limit: Int, in s: BarSignal) -> Int? {
+        guard pauseEnd < limit else { return nil }
+        var highestAfter = [Double](repeating: -.infinity, count: limit - pauseEnd + 1)
+        for index in stride(from: limit, through: pauseEnd, by: -1) {
+            let next = index < limit ? highestAfter[index - pauseEnd + 1] : -.infinity
+            highestAfter[index - pauseEnd] = max(next, s.height[index] ?? -.infinity)
+        }
+        return (pauseEnd + 1...limit).first { index in
+            guard let h = s.height[index], (s.velocity[index] ?? .infinity) <= stillSpeed else { return false }
+            return highestAfter[index - pauseEnd] - h < lockoutRise
         }
     }
 
