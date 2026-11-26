@@ -88,26 +88,29 @@ struct HistoryRowModel: Identifiable {
 private struct HistoryRow: View {
     let row: HistoryRowModel
     let open: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Button(action: open) {
-            HStack(spacing: 10) {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 10))
+            layout {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.liftSet.lift.displayName).twText(.body)
                     Text(row.liftSet.date.formatted(date: .omitted, time: .shortened)).twText(.caption)
                         .foregroundStyle(Color.tw(.textSecondary))
                 }
-                Spacer(minLength: 8)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                 if let lights = row.lights { MiniLights(mode: lights) }
                 if row.isRecord { RecordMark() }
-                VStack(alignment: .trailing, spacing: 2) {
+                VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
                     Text(TWFormat.set(kg: row.liftSet.weightKg ?? 0, reps: row.liftSet.reps)).twText(.metricValue)
                     Text(row.liftSet.rpe.map { "\(TWFormat.velocity(row.meanVelocity)) · RPE \($0.formatted(.number.precision(.fractionLength(0...1))))" }
                          ?? TWFormat.velocity(row.meanVelocity))
                         .twText(.caption).foregroundStyle(Color.tw(.textSecondary))
                 }
             }
-            .frame(minHeight: 48)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

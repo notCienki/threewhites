@@ -38,12 +38,16 @@ struct RecordingCard: View {
                 Label(missing == .missingFromGallery ? "Nagranie usunięte z galerii" : "Nagranie niedostępne",
                       systemImage: "film.stack")
                     .twText(.caption).foregroundStyle(.white.opacity(0.7))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 12)
             } else {
                 ProgressView().tint(.white)
             }
         }
         .aspectRatio(missing == nil ? analysis.frameSize : CGSize(width: 4, height: 1), contentMode: .fit)
-        .frame(maxHeight: missing == nil ? 420 : 72)
+        .frame(maxHeight: missing == nil ? 420 : nil)
+        .frame(minHeight: missing == nil ? nil : 72)
         .animation(.smooth, value: missing)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .contentShape(Rectangle())

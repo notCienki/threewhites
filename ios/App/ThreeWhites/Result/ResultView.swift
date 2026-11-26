@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import ThreeWhitesCore
 import ThreeWhitesDesign
@@ -13,12 +14,15 @@ struct ResultView: View {
     @State private var weight: Double?
     @State private var reps = 0
     @State private var isEditingWeight = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var rpe: Double?
     @State private var note = ""
     @State private var selectedRep: Int?
     @State private var isConfirmingDiscard = false
     @State private var revealedPlate: RecordPlate?
     @State private var insights: [String] = []
+    @State private var sharedVideo: URL?
+    @State private var isRenderingVideo = false
     /// A set is committed once: the record reveal can end by a tap and by its timer.
     @State private var committed = false
 
@@ -43,6 +47,13 @@ struct ResultView: View {
                     Button { close() } label: { Image(systemName: "xmark") }
                         .accessibilityLabel(isSaved ? "Zamknij" : "Odrzuć serię")
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: shareVideo) {
+                        if isRenderingVideo { ProgressView() } else { Image(systemName: "square.and.arrow.up") }
+                    }
+                    .disabled(isRenderingVideo)
+                    .accessibilityLabel("Udostępnij film z torem gryfu")
+                }
                 if isSaved {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button(role: .destructive) { delete() } label: { Image(systemName: "trash") }
@@ -56,6 +67,9 @@ struct ResultView: View {
             if let revealedPlate {
                 RecordReveal(plate: revealedPlate) { self.revealedPlate = nil; commit() }
             }
+        }
+        .sheet(isPresented: Binding(get: { sharedVideo != nil }, set: { if !$0 { sharedVideo = nil } })) {
+            if let sharedVideo { ShareSheet(items: [sharedVideo]).presentationDetents([.medium, .large]) }
         }
         .sheet(isPresented: $isEditingWeight) {
             WeightSheet(weight: $weight, reps: $reps, rpe: $rpe, note: $note, lift: liftSet.lift)
@@ -151,7 +165,8 @@ struct ResultView: View {
     }
 
     private var saveBar: some View {
-        HStack(spacing: 12) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
             Button { isEditingWeight = true } label: {
                 Group {
                     if let weight {
@@ -166,12 +181,12 @@ struct ResultView: View {
             }
             .buttonStyle(.glass)
             if isSaved {
-                Button("Gotowe") { save() }
+                Button { save() } label: { Text("Gotowe").frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil) }
                     .buttonStyle(.glassProminent)
                     .foregroundStyle(Color.tw(.background))
                     .frame(minHeight: 52)
             } else {
-                Button("Zapisz") { save() }
+                Button { save() } label: { Text("Zapisz").frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil) }
                     .buttonStyle(.glassProminent)
                     .foregroundStyle(Color.tw(.background))
                     .frame(minHeight: 52)
@@ -183,6 +198,21 @@ struct ResultView: View {
         .foregroundStyle(Color.tw(.text))
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
+    }
+
+    /// Renders the set's clip with the bar path and result, then offers it to share.
+    private func shareVideo() {
+        isRenderingVideo = true
+        Task {
+            defer { isRenderingVideo = false }
+            guard let source = await app.recordings.url(for: liftSet.video),
+                  let duration = try? await AVURLAsset(url: source).load(.duration).seconds,
+                  let overlay = ShareOverlay(set: liftSet, videoDuration: duration) else { return }
+            let name = "ThreeWhites-\(liftSet.lift.rawValue)-\(Int(liftSet.date.timeIntervalSince1970)).mp4"
+            let output = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+            guard (try? await ShareVideoRenderer.render(source: source, overlay: overlay, to: output)) != nil else { return }
+            sharedVideo = output
+        }
     }
 
     private func prefill() {

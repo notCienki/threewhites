@@ -85,10 +85,14 @@ struct SwipeTabBar: View {
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
+                .accessibilityShowsLargeContentViewer {
+                    Label(tab.title, systemImage: tab.symbol)
+                }
                 .accessibilityAddTraits(selection == tab ? .isSelected : [])
             }
         }
         .padding(5)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .glassEffect(.regular.interactive(), in: .capsule)
         .padding(.bottom, 6)
         .animation(.spring(duration: 0.35, bounce: 0.15), value: selection)
