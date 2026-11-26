@@ -30,3 +30,6 @@ DerivedData/
 # Generated Xcode projects
 ios/Catalog/*.xcodeproj
 ios/Catalog/build/
+
+ios/App/*.xcodeproj
+ios/App/build/

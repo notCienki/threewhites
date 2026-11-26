@@ -1,0 +1,45 @@
+import Foundation
+import SwiftData
+import ThreeWhitesCore
+import ThreeWhitesKit
+
+/// A few saved sets for screenshots and previews (`-sampleData YES`).
+enum SampleData {
+    @MainActor
+    static func populate(_ context: ModelContext) {
+        let now = Date.now
+        add(context, lift: .bench, mode: .ipf, date: now.addingTimeInterval(-1800), weight: 120, velocities: [0.44, 0.37, 0.27],
+            verdicts: [.white, .white, .red])
+        add(context, lift: .squat, mode: .training, date: now.addingTimeInterval(-2 * 86_400), weight: 180, velocities: [0.52, 0.47, 0.4])
+        add(context, lift: .deadlift, mode: .training, date: now.addingTimeInterval(-4 * 86_400), weight: 220, velocities: [0.41, 0.33])
+        try? context.save()
+    }
+
+    private static func add(_ context: ModelContext, lift: Lift, mode: AnalysisMode, date: Date, weight: Double,
+                            velocities: [Double], verdicts: [VerdictColor]? = nil) {
+        let set = LiftSet(date: date, lift: lift, mode: mode, video: .local(fileName: "sample.mov"),
+                          analysis: stored(velocities: velocities, verdicts: verdicts), setIndex: 0, setCount: 1)
+        set.weightKg = weight
+        set.status = .saved
+        context.insert(set)
+    }
+
+    static func stored(velocities: [Double], verdicts: [VerdictColor]?) -> StoredSetAnalysis {
+        let reps = velocities.enumerated().map { index, velocity in
+            let color = verdicts?[index]
+            let criteria = color == .red
+                ? [CriterionResult(.benchMotionlessPause, .failed(reason: "Pauza 0,12 s"))]
+                : [CriterionResult(.benchMotionlessPause, .passed(note: index == 1 ? "Pauza na granicy" : nil))]
+            return RepAnalysis(phases: RepPhases(start: index * 150, turn: index * 150 + 50, pauseStart: index * 150 + 50,
+                                                 pauseEnd: index * 150 + 80, end: index * 150 + 130),
+                               metrics: RepMetrics(rangeMeters: 0.41, eccentricSeconds: 0.9, pauseSeconds: 0.5,
+                                                   concentricSeconds: 0.41 / velocity, meanVelocity: velocity,
+                                                   peakVelocity: velocity * 1.7, stickingPoint: nil),
+                               verdict: color.map { RepVerdict(color: $0, criteria: criteria) })
+        }
+        let set = SetAnalysis(reps: reps, metrics: SetMetrics(reps: reps.map(\.metrics)),
+                              timeRange: 1...Double(velocities.count) * 2.5 + 1, barPath: [])
+        return StoredSetAnalysis(set: set, fps: 60, frameSize: CGSize(width: 540, height: 960), notes: [],
+                                 trackingConfidence: 0.9, scaleAdjusted: false)
+    }
+}

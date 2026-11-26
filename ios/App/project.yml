@@ -1,0 +1,48 @@
+name: ThreeWhites
+options:
+  bundleIdPrefix: pl.threewhites
+  developmentLanguage: pl
+  deploymentTarget:
+    iOS: "26.0"
+packages:
+  ThreeWhitesKit:
+    path: ../ThreeWhitesKit
+  ThreeWhitesDesign:
+    path: ../ThreeWhitesDesign
+  ThreeWhitesCore:
+    path: ../ThreeWhitesCore
+targets:
+  ThreeWhites:
+    type: application
+    platform: iOS
+    sources:
+      - ThreeWhites
+      - path: ../../design/icon/ThreeWhites.icon
+        buildPhase: resources
+    dependencies:
+      - package: ThreeWhitesKit
+        product: ThreeWhitesKit
+      - package: ThreeWhitesDesign
+        product: ThreeWhitesDesign
+      - package: ThreeWhitesCore
+        product: ThreeWhitesCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: pl.threewhites.app
+        PRODUCT_NAME: ThreeWhites
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: ThreeWhites
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSCameraUsageDescription: "Kamera nagrywa serię do analizy."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Mikrofon nagrywa dźwięk razem z serią."
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Galeria przechowuje nagrania serii i pozwala je importować."
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Galeria przechowuje nagrania serii."
+        INFOPLIST_KEY_NSMotionUsageDescription: "Czujniki ruchu pomagają wypoziomować telefon."
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "6.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: ThreeWhites
+        SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
