@@ -12,6 +12,13 @@ enum SampleData {
             verdicts: [.white, .white, .red])
         add(context, lift: .squat, mode: .training, date: now.addingTimeInterval(-2 * 86_400), weight: 180, velocities: [0.52, 0.47, 0.4])
         add(context, lift: .deadlift, mode: .training, date: now.addingTimeInterval(-4 * 86_400), weight: 220, velocities: [0.41, 0.33])
+        if ProcessInfo.processInfo.arguments.contains("-manySets") {
+            for index in 0..<200 {
+                add(context, lift: Lift.allCases[index % 3], mode: index.isMultiple(of: 2) ? .ipf : .training,
+                    date: now.addingTimeInterval(-Double(index + 5) * 43_200), weight: 100 + Double(index % 20) * 2.5,
+                    velocities: [0.5, 0.45, 0.38], verdicts: [.white, .white, index.isMultiple(of: 7) ? .red : .white])
+            }
+        }
         try? context.save()
     }
 

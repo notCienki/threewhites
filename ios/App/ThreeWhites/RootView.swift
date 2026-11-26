@@ -3,15 +3,16 @@ import ThreeWhitesDesign
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @State private var tab = UserDefaults.standard.string(forKey: "startTab") == "history" ? AppTab.history : .training
 
     var body: some View {
         @Bindable var model = model
-        TabView {
-            Tab("Trening", systemImage: "figure.strengthtraining.traditional") {
+        TabView(selection: $tab) {
+            Tab("Trening", systemImage: "figure.strengthtraining.traditional", value: AppTab.training) {
                 TrainingView()
             }
-            Tab("Historia", systemImage: "clock.arrow.circlepath") {
-                HistoryPlaceholder()
+            Tab("Historia", systemImage: "clock.arrow.circlepath", value: AppTab.history) {
+                HistoryView()
             }
         }
         .tint(Color.tw(.text))
@@ -25,10 +26,6 @@ struct RootView: View {
     }
 }
 
-private struct HistoryPlaceholder: View {
-    var body: some View {
-        NavigationStack {
-            Color.tw(.background).ignoresSafeArea().navigationTitle("Historia")
-        }
-    }
+enum AppTab: Hashable {
+    case training, history
 }
