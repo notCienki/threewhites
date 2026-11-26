@@ -58,4 +58,36 @@ import Testing
     @Test func unknownTypicalRangeKeepsScale() {
         #expect(!ScaleCalibrator.calibrated(metersPerPixel: 0.0028, measuredRange: 0.2, typicalRange: nil).adjusted)
     }
+
+    /// A bench rep whose bar moves `meters` sideways during the press and stays there.
+    private func benchWithDrift(_ meters: Double) -> (BarSignal, RepPhases) {
+        var p = HeightProfile()
+        p.hold(1)
+        p.move(to: 0.15, in: 0.5)
+        p.hold(1)
+        p.glide(to: -0.26, in: 0.8)
+        p.hold(0.5)
+        let pressStart = p.heights.count
+        p.move(to: 0.15, in: 1.0)
+        let pressEnd = p.heights.count
+        p.hold(1)
+        p.move(to: 0, in: 0.5)
+        p.hold(1)
+        let xs = p.heights.indices.map { index in
+            100 + meters / syntheticMetersPerPixel * min(1, max(0, Double(index - pressStart) / Double(pressEnd - pressStart)))
+        }
+        let signal = TrajectoryCleaner.signal(from: trajectory(fps: 60, ys: p.heights.map { 500 - $0 / syntheticMetersPerPixel }, xs: xs))
+        return (signal, RepSegmenter.reps(in: signal, lift: .bench)[0])
+    }
+
+    @Test func horizontalDriftIsMeasured() {
+        let (signal, rep) = benchWithDrift(0.05)
+        let drift = RepMetrics.measure(rep, in: signal, lift: .bench).horizontalDriftMeters
+        #expect(abs(drift - 0.05) < 0.005)
+    }
+
+    @Test func straightBarPathHasNoDrift() {
+        let (signal, rep) = benchWithDrift(0)
+        #expect(RepMetrics.measure(rep, in: signal, lift: .bench).horizontalDriftMeters < 0.005)
+    }
 }

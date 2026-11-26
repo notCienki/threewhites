@@ -20,8 +20,10 @@ public struct RepMetrics: Equatable, Codable, Sendable {
     public let meanVelocity: Double
     public let peakVelocity: Double
     public let stickingPoint: StickingPoint?
+    /// Furthest the bar strays sideways from where the press started, until it tops out.
+    public let horizontalDriftMeters: Double
 
-    public init(rangeMeters: Double, eccentricSeconds: Double, pauseSeconds: Double, concentricSeconds: Double, meanVelocity: Double, peakVelocity: Double, stickingPoint: StickingPoint?) {
+    public init(rangeMeters: Double, eccentricSeconds: Double, pauseSeconds: Double, concentricSeconds: Double, meanVelocity: Double, peakVelocity: Double, stickingPoint: StickingPoint?, horizontalDriftMeters: Double = 0) {
         self.rangeMeters = rangeMeters
         self.eccentricSeconds = eccentricSeconds
         self.pauseSeconds = pauseSeconds
@@ -29,6 +31,7 @@ public struct RepMetrics: Equatable, Codable, Sendable {
         self.meanVelocity = meanVelocity
         self.peakVelocity = peakVelocity
         self.stickingPoint = stickingPoint
+        self.horizontalDriftMeters = horizontalDriftMeters
     }
 
     static let stickingSmoothingSeconds = 0.15
@@ -51,8 +54,16 @@ public struct RepMetrics: Equatable, Codable, Sendable {
             concentricSeconds: concentricSeconds,
             meanVelocity: concentricSeconds > 0 ? (top - height(s, concentricStart)) / concentricSeconds : 0,
             peakVelocity: concentricVelocity.max() ?? 0,
-            stickingPoint: stickingPoint(s, from: concentricStart, to: rep.end, base: base, range: range)
+            stickingPoint: stickingPoint(s, from: concentricStart, to: rep.end, base: base, range: range),
+            horizontalDriftMeters: horizontalDrift(s, rep: rep, lift: lift)
         )
+    }
+
+    /// Measured from the bar's position at the bottom (deadlift: on the floor) until it tops out.
+    private static func horizontalDrift(_ s: BarSignal, rep: RepPhases, lift: Lift) -> Double {
+        guard let origin = s.horizontal[lift == .deadlift ? rep.start : rep.turn] else { return 0 }
+        let top = PoseCriteria.lockoutFrame(rep, in: s)
+        return (rep.start...top).compactMap { s.horizontal[$0] }.map { abs($0 - origin) }.max() ?? 0
     }
 
     /// A clear slowdown after the first velocity peak, followed by re-acceleration, below 80 % of the range.
