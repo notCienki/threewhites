@@ -34,4 +34,12 @@ import Testing
         let expected = SetSegmenter.sets(reps(fixture), in: TrajectoryCleaner.signal(from: Fixture.load(fixture)), lift: .bench).map(\.count)
         #expect(result.sets.map(\.reps.count) == expected)
     }
+
+    /// The owner confirmed that no rep of 6878 goes down during the press.
+    @Test func recording6878HasNoDownwardPress() async throws {
+        let result = try #require(try await analyze(Recordings.bench6878, fixture: "bench-6878", mode: .ipf))
+        let reps = result.sets.flatMap(\.reps)
+        #expect(reps.count == 10)
+        #expect(!reps.contains { $0.verdict?.failures.contains { $0.criterion == .benchNoDownwardPress } == true })
+    }
 }

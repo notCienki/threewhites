@@ -15,10 +15,13 @@ import Testing
         #expect(abs((m.stickingPoint?.heightAboveTurnMeters ?? 0) - 0.14) <= 0.02)
     }
 
+    /// Ten reps confirmed by the owner; every concentric phase lasts about a second.
     @Test func fixture6765VelocityDropsAcrossTheSet() {
         let set = measureSet("bench-6765")
-        #expect(set.reps[0].meanVelocity > 0.24)
-        #expect(set.velocityLossPercent > 60)
+        #expect(set.reps.count == 10)
+        #expect(set.reps[0].meanVelocity > 0.45)
+        #expect(set.reps.allSatisfy { $0.concentricSeconds < 1.5 })
+        #expect(set.velocityLossPercent > 30 && set.velocityLossPercent < 55)
     }
 
     @Test func singleRepHasNoVelocityLoss() {

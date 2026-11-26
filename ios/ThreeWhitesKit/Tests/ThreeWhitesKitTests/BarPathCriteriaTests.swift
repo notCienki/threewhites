@@ -62,6 +62,11 @@ import Testing
         #expect(!isFailed(outcome(.benchNoDownwardPress, in: criteria(benchRepWithDriftAfterLockout(), lift: .bench))))
     }
 
+    @Test func slowDriftWellAboveLockoutIsNotADownwardPress() {
+        let signal = benchRepWithDriftAfterLockout(driftTo: 0.185, in: 1.5)
+        #expect(!isFailed(outcome(.benchNoDownwardPress, in: criteria(signal, lift: .bench))))
+    }
+
     @Test func fixture6878HasNoFalseDownwardPress() {
         let set = firstSet("bench-6878")
         let failed = set.reps.filter { isFailed(outcome(.benchNoDownwardPress, in: BarPathCriteria.evaluate($0, in: set.signal, lift: .bench))) }

@@ -191,7 +191,7 @@ func fixtureCriteria(_ fixture: String) -> [CriterionResult] {
 }
 
 /// Bench rep whose bar settles 1.5 cm after lockout and then drifts above the lockout before the rerack.
-func benchRepWithDriftAfterLockout() -> BarSignal {
+func benchRepWithDriftAfterLockout(driftTo drift: Double = 0.16, in driftSeconds: Double = 0.6) -> BarSignal {
     var p = HeightProfile()
     p.hold(1)
     p.move(to: 0.15, in: 0.5)
@@ -201,7 +201,7 @@ func benchRepWithDriftAfterLockout() -> BarSignal {
     p.move(to: 0.15, in: 1.0)
     p.move(to: 0.135, in: 0.2)
     p.hold(0.5)
-    p.move(to: 0.16, in: 0.6)
+    p.glide(to: drift, in: driftSeconds)
     p.hold(0.5)
     p.move(to: 0, in: 0.5)
     p.hold(1)
