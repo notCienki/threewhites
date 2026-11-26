@@ -18,9 +18,10 @@ public final class LiftSet {
     @Attribute(.externalStorage) var analysisData: Data
     public var setIndex: Int
     public var setCount: Int
+    public var plateDiameterMeters: Double
 
     public init(date: Date, lift: Lift, mode: AnalysisMode, video: VideoReference, analysis: StoredSetAnalysis,
-                setIndex: Int, setCount: Int) {
+                setIndex: Int, setCount: Int, plateDiameterMeters: Double = 0.45) {
         id = UUID()
         self.date = date
         liftRaw = lift.rawValue
@@ -34,6 +35,7 @@ public final class LiftSet {
         analysisData = (try? JSONEncoder().encode(analysis)) ?? Data()
         self.setIndex = setIndex
         self.setCount = setCount
+        self.plateDiameterMeters = plateDiameterMeters
     }
 
     public var lift: Lift { Lift(rawValue: liftRaw) ?? .bench }

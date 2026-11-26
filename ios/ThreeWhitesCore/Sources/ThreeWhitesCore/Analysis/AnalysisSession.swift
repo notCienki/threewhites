@@ -1,0 +1,202 @@
+import CoreGraphics
+import Foundation
+import Observation
+import SwiftData
+import ThreeWhitesKit
+
+/// Takes a recording from „analysing” to saved sets: plate tap when needed, one draft per set saved at once
+/// (nothing is lost if the app closes), then save or skip set by set.
+@MainActor
+@Observable
+public final class AnalysisSession {
+    public enum Phase: Equatable {
+        case idle
+        case analyzing(progress: Double)
+        case needsTap(frameIndex: Int, image: CGImage)
+        case noReps(notes: [AnalysisNote])
+        case results(sets: [LiftSet], current: Int)
+        case finished
+    }
+
+    public enum Failure: Equatable, Sendable {
+        case videoUnavailable, analysisFailed, plateNotFoundAtTap
+
+        public var text: String {
+            switch self {
+            case .videoUnavailable: String(localized: "Nagranie jest niedostępne", bundle: .module)
+            case .analysisFailed: String(localized: "Nie udało się przeanalizować nagrania", bundle: .module)
+            case .plateNotFoundAtTap: String(localized: "Nie widzę talerza w tym miejscu", bundle: .module)
+            }
+        }
+    }
+
+    static let standardPlateMeters = 0.45
+    static let minSetsForTypicalRange = 3
+
+    public private(set) var phase: Phase = .idle
+    public private(set) var failure: Failure?
+    public private(set) var recording: PendingRecording?
+
+    @ObservationIgnored private let analyzer: any SetAnalyzing
+    @ObservationIgnored private let context: ModelContext
+    @ObservationIgnored private let history: HistoryStore
+    @ObservationIgnored private let videoURL: (VideoReference) async -> URL?
+    @ObservationIgnored private var analysis: Task<Void, Never>?
+
+    public init(analyzer: any SetAnalyzing, context: ModelContext, history: HistoryStore,
+                videoURL: @escaping (VideoReference) async -> URL?) {
+        self.analyzer = analyzer
+        self.context = context
+        self.history = history
+        self.videoURL = videoURL
+    }
+
+    /// Analyses a new or interrupted recording; returns when the analysis has finished or stopped.
+    public func start(_ pending: PendingRecording) async {
+        if pending.modelContext == nil { context.insert(pending) }
+        try? context.save()
+        recording = pending
+        await analyse(pending, seed: nil)
+    }
+
+    /// Picks up a recording whose analysis was interrupted (app closed, phone locked).
+    public func resumePending() async {
+        guard phase == .idle || phase == .finished,
+              let oldest = try? context.fetch(FetchDescriptor<PendingRecording>(sortBy: [SortDescriptor(\.createdAt)])).first
+        else { return }
+        await start(oldest)
+    }
+
+    /// Fits the plate around the tap and analyses again from it; nil when no plate was found there.
+    @discardableResult
+    public func tap(at point: CGPoint, radiusGuess: Double) async -> PlateSeed? {
+        guard case .needsTap(let frameIndex, _) = phase, let pending = recording,
+              let url = await videoURL(pending.video) else { return nil }
+        guard let seed = try? await analyzer.seed(forTap: point, radiusGuess: radiusGuess, frameIndex: frameIndex, in: url) else {
+            failure = .plateNotFoundAtTap
+            return nil
+        }
+        await analyse(pending, seed: seed)
+        return seed
+    }
+
+    /// From „no reps found”: show a frame so the user can point at the plate.
+    public func requestTap() async {
+        guard case .noReps = phase, let pending = recording, let url = await videoURL(pending.video),
+              let image = try? await analyzer.image(at: 0, in: url) else { return }
+        phase = .needsTap(frameIndex: 0, image: image)
+    }
+
+    public func save(weightKg: Double, reps: Int) throws {
+        guard case .results(let sets, let current) = phase else { return }
+        try history.save(sets[current], weightKg: weightKg, reps: reps)
+        advance(sets, from: current)
+    }
+
+    public func skipCurrent() throws {
+        guard case .results(let sets, let current) = phase else { return }
+        try history.discard(sets[current])
+        advance(sets, from: current)
+    }
+
+    /// Gives up on a recording without reps; the video itself stays where it is.
+    public func discardRecording() throws {
+        if let recording { context.delete(recording) }
+        try context.save()
+        recording = nil
+        phase = .finished
+    }
+
+    public func cancel() {
+        analysis?.cancel()
+    }
+
+    /// Shows stored sets (a draft left from before, or a set from history).
+    public func review(_ sets: [LiftSet]) {
+        guard !sets.isEmpty else { return }
+        phase = .results(sets: sets, current: 0)
+    }
+
+    public func reset() {
+        phase = .idle
+        failure = nil
+    }
+
+    private func analyse(_ pending: PendingRecording, seed: PlateSeed?) async {
+        failure = nil
+        phase = .analyzing(progress: 0)
+        let task = Task { await run(pending, seed: seed) }
+        analysis = task
+        await task.value
+    }
+
+    private func run(_ pending: PendingRecording, seed: PlateSeed?) async {
+        guard let url = await videoURL(pending.video) else {
+            fail(.videoUnavailable)
+            return
+        }
+        let options = AnalysisOptions(lift: pending.lift, mode: pending.mode, plateDiameterMeters: pending.plateDiameterMeters,
+                                      typicalRangeMeters: typicalRange(for: pending.lift, plate: pending.plateDiameterMeters))
+        do {
+            let outcome = try await analyzer.analyze(url, options: options, seed: seed) { value in
+                Task { @MainActor [weak self] in self?.report(progress: value) }
+            }
+            try Task.checkCancellation()
+            switch outcome {
+            case .needsPlateTap(let frameIndex, let image):
+                phase = .needsTap(frameIndex: frameIndex, image: image)
+            case .done(let result):
+                finish(pending, with: result)
+            }
+        } catch is CancellationError {
+            phase = .idle
+        } catch {
+            fail(.analysisFailed)
+        }
+    }
+
+    private func finish(_ pending: PendingRecording, with result: AnalysisResult) {
+        let stored = StoredSetAnalysis.sets(from: result)
+        guard !stored.isEmpty else {
+            phase = .noReps(notes: result.notes)
+            return
+        }
+        let sets = stored.enumerated().map { index, analysis in
+            LiftSet(date: pending.createdAt, lift: pending.lift, mode: pending.mode, video: pending.video, analysis: analysis,
+                    setIndex: index, setCount: stored.count, plateDiameterMeters: pending.plateDiameterMeters)
+        }
+        sets.forEach(context.insert)
+        context.delete(pending)
+        try? context.save()
+        recording = nil
+        phase = .results(sets: sets, current: 0)
+    }
+
+    private func report(progress: Double) {
+        guard case .analyzing = phase else { return }
+        phase = .analyzing(progress: progress)
+    }
+
+    private func fail(_ failure: Failure) {
+        self.failure = failure
+        phase = .idle
+    }
+
+    private func advance(_ sets: [LiftSet], from current: Int) {
+        phase = current + 1 < sets.count ? .results(sets: sets, current: current + 1) : .finished
+    }
+
+    /// The lifter's usual range of motion in this lift, from saved sets filmed with a standard plate.
+    private func typicalRange(for lift: Lift, plate: Double) -> Double? {
+        let ranges = ((try? history.savedSets()) ?? [])
+            .filter { $0.lift == lift && $0.plateDiameterMeters == Self.standardPlateMeters }
+            .compactMap { $0.analysis.map { Self.median($0.set.reps.map(\.metrics.rangeMeters)) } }
+        guard ranges.count >= Self.minSetsForTypicalRange else { return nil }
+        return Self.median(ranges)
+    }
+
+    private static func median(_ values: [Double]) -> Double {
+        let sorted = values.sorted()
+        return sorted.isEmpty ? 0 : sorted[sorted.count / 2]
+    }
+}

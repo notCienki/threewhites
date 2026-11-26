@@ -194,6 +194,11 @@ public actor LiftAnalyzer {
         return PlateFitter.seed(in: frame, tap: tap, radiusGuess: radiusGuess)
     }
 
+    /// The upright colour frame shown when asking the user to tap the plate.
+    public func image(at frameIndex: Int, in url: URL) async throws -> CGImage {
+        try await VideoFrameReader(url: url).color(at: frameIndex)
+    }
+
     /// The plate disappeared right after the seed: the tap or the seed missed it.
     private static func isSeedLost(_ trajectory: Trajectory, seed: PlateSeed) -> Bool {
         let after = (seed.frameIndex + 1)..<min(trajectory.points.count, seed.frameIndex + 1 + Int(seedCheckSeconds * trajectory.fps))
