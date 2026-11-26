@@ -134,3 +134,16 @@ extension SyntheticFrames {
         return (frames, truth)
     }
 }
+
+extension SyntheticFrames {
+    /// Plates of the given radii drawn at the given centres on the usual grey background.
+    static func plates(_ plates: [(center: CGPoint, radius: Double)]) -> GrayFrame {
+        var pixels = [UInt8](repeating: 40, count: width * height)
+        let context = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+        context.translateBy(x: 0, y: CGFloat(height))
+        context.scaleBy(x: 1, y: -1)
+        for plate in plates { drawPlate(context, center: plate.center, radius: plate.radius, shade: 1) }
+        return GrayFrame(index: 0, time: 0, width: width, height: height, pixels: pixels)
+    }
+}

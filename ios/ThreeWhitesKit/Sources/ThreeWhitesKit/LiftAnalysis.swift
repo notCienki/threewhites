@@ -158,6 +158,14 @@ public actor LiftAnalyzer {
                                     notes: notes, fps: signal.fps, frameSize: frameSize))
     }
 
+    /// The plate around a point the user tapped on frame `frameIndex` (analysis-frame pixels, 540 px wide),
+    /// expected to be about `radiusGuess` pixels in radius.
+    public func seed(forTap tap: CGPoint, radiusGuess: Double, frameIndex: Int, in url: URL) async throws -> PlateSeed? {
+        let reader = try await VideoFrameReader(url: url)
+        guard let frame = try reader.frames(in: frameIndex..<frameIndex + 1).first else { return nil }
+        return PlateFitter.seed(in: frame, tap: tap, radiusGuess: radiusGuess)
+    }
+
     /// The plate disappeared right after the seed: the tap or the seed missed it.
     private static func isSeedLost(_ trajectory: Trajectory, seed: PlateSeed) -> Bool {
         let after = (seed.frameIndex + 1)..<min(trajectory.points.count, seed.frameIndex + 1 + Int(seedCheckSeconds * trajectory.fps))
