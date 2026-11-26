@@ -2,6 +2,10 @@ import Foundation
 import Observation
 import ThreeWhitesKit
 
+public enum Appearance: String, CaseIterable, Sendable {
+    case system, light, dark
+}
+
 /// The last lift and mode, camera options and the plate size seen on screen, kept between sessions.
 @MainActor
 @Observable
@@ -16,12 +20,15 @@ public final class TrainingPreferences {
         didSet { defaults.set(try? JSONEncoder().encode(capture), forKey: Key.capture) }
     }
 
+    public var appearance: Appearance { didSet { defaults.set(appearance.rawValue, forKey: Key.appearance) } }
+
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         lift = defaults.string(forKey: Key.lift).flatMap(Lift.init(rawValue:)) ?? .bench
         mode = defaults.string(forKey: Key.mode).flatMap(AnalysisMode.init(rawValue:)) ?? .training
         capture = defaults.data(forKey: Key.capture).flatMap { try? JSONDecoder().decode(CaptureSettings.self, from: $0) }
             ?? CaptureSettings()
+        appearance = defaults.string(forKey: Key.appearance).flatMap(Appearance.init(rawValue:)) ?? .system
     }
 
     /// Expected plate radius in analysis-frame pixels: the last confirmed one for this lift, else a typical size.
@@ -38,6 +45,7 @@ public final class TrainingPreferences {
         static let lift = "training.lift"
         static let mode = "training.mode"
         static let capture = "training.capture"
+        static let appearance = "app.appearance"
         static func plateRadius(_ lift: Lift) -> String { "training.plateRadius.\(lift.rawValue)" }
     }
 }

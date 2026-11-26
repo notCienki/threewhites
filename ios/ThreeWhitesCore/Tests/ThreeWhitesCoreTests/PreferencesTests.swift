@@ -43,4 +43,12 @@ import ThreeWhitesKit
         #expect(TrainingPreferences(defaults: defaults).plateRadiusGuess(for: .bench, frameWidth: 540) == 72)
         #expect(preferences.plateRadiusGuess(for: .squat, frameWidth: 540) == 0.12 * 540)
     }
+
+    @Test func appearanceDefaultsToSystemAndPersists() {
+        let defaults = freshDefaults()
+        let first = TrainingPreferences(defaults: defaults)
+        #expect(first.appearance == .system)
+        first.appearance = .dark
+        #expect(TrainingPreferences(defaults: defaults).appearance == .dark)
+    }
 }
