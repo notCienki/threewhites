@@ -27,6 +27,7 @@ import Testing
         #expect(adjusted.scaleAdjusted)
         #expect(adjusted.sets.first?.reps.allSatisfy { abs($0.metrics.rangeMeters - typical) < 0.02 } == true)
         #expect(adjusted.trackingConfidence < plain.trackingConfidence * 0.9)
+        #expect(adjusted.notes == [.scaleAdjusted])
     }
 
     @Test func trainingModeHasNoVerdict() async throws {
@@ -80,5 +81,72 @@ import Testing
         let bar = LiftAnalyzer.barPosition(Trajectory(fps: 60, frameWidth: 540, plateRadiusPx: 80, points: points))
         #expect(bar(25).map { abs($0.y - 25) < 0.01 } == true)
         #expect(LiftAnalyzer.barPosition(Trajectory(fps: 60, frameWidth: 540, plateRadiusPx: 80, points: lost))(35) == nil)
+    }
+
+    @Test func plateThatNeverMovesGivesNoRepsNote() async throws {
+        guard case .done(let result) = try await analyze(try await TestVideo.benchLikeDisk(reps: 0), mode: .training,
+                                                         seed: TestVideo.benchSeed) else { Issue.record(); return }
+        #expect(result.sets.isEmpty)
+        #expect(result.notes == [.noRepsFound])
+    }
+
+    @Test func seedOutsideThePlateGivesSeedLost() async throws {
+        let seed = PlateSeed(frameIndex: 0, center: CGPoint(x: 450, y: 120), radius: 60)
+        guard case .done(let result) = try await analyze(try await TestVideo.benchLikeDisk(reps: 1), mode: .training,
+                                                         seed: seed) else { Issue.record(); return }
+        #expect(result.notes.contains(.seedLost))
+    }
+
+    @Test func resultRoundTripsThroughJSON() async throws {
+        guard case .done(let result) = try await analyze(try await TestVideo.benchLikeDisk(reps: 2), mode: .ipf,
+                                                         seed: TestVideo.benchSeed) else { Issue.record(); return }
+        let decoded = try JSONDecoder().decode(AnalysisResult.self, from: JSONEncoder().encode(result))
+        #expect(decoded == result)
+    }
+
+    @Test func barPathCoversTheSet() async throws {
+        guard case .done(let result) = try await analyze(try await TestVideo.benchLikeDisk(reps: 2), mode: .training,
+                                                         seed: TestVideo.benchSeed), let set = result.sets.first else { Issue.record(); return }
+        let path = set.barPath
+        #expect((path.first?.time ?? .infinity) <= set.timeRange.lowerBound)
+        #expect((path.last?.time ?? 0) >= set.timeRange.upperBound)
+        #expect(path.allSatisfy { (0...1).contains($0.x) && (0...1).contains($0.y) })
+        #expect(result.fps == 30)
+        #expect(result.frameSize == CGSize(width: 540, height: 960))
+    }
+
+    @Test func cancelledAnalysisThrows() async throws {
+        let url = try await TestVideo.benchLikeDisk(reps: 3)
+        let task = Task { try await LiftAnalyzer().analyze(url, options: AnalysisOptions(lift: .bench, mode: .training),
+                                                           seed: TestVideo.benchSeed) { _ in } }
+        task.cancel()
+        await #expect(throws: CancellationError.self) { try await task.value }
+    }
+
+    @Test func variableFrameRateKeepsTiming() async throws {
+        let (url, seed) = try await TestVideo.variableFrameRateRise()
+        let reader = try await VideoFrameReader(url: url)
+        let signal = TrajectoryCleaner.signal(from: try PlateTracker.track(source: reader, seed: seed))
+        let velocities = signal.velocity.dropFirst(20).dropLast(20).compactMap { $0 }
+        #expect(!velocities.isEmpty)
+        #expect(velocities.allSatisfy { abs($0 - 0.5) < 0.03 })
+    }
+
+    /// Decoding blocks its thread; running it on the shared concurrency pool starves every other task.
+    @Test(.timeLimit(.minutes(1))) func manyAnalysesAtOnceDoNotStarveEachOther() async throws {
+        let url = try await TestVideo.benchLikeDisk(reps: 1)
+        let count = ProcessInfo.processInfo.activeProcessorCount + 4
+        let finished = try await withThrowingTaskGroup(of: Bool.self) { group in
+            for _ in 0..<count {
+                group.addTask {
+                    let outcome = try await LiftAnalyzer().analyze(url, options: AnalysisOptions(lift: .bench, mode: .training),
+                                                                   seed: TestVideo.benchSeed) { _ in }
+                    if case .done = outcome { return true }
+                    return false
+                }
+            }
+            return try await group.reduce(0) { $0 + ($1 ? 1 : 0) }
+        }
+        #expect(finished == count)
     }
 }

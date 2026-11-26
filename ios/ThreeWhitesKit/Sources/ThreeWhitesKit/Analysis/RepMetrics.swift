@@ -1,12 +1,12 @@
 import Foundation
 
-public struct StickingPoint: Equatable, Sendable {
+public struct StickingPoint: Equatable, Codable, Sendable {
     public let heightAboveTurnMeters: Double
     public let fractionOfRange: Double
     public let minVelocity: Double
 }
 
-public struct RepMetrics: Equatable, Sendable {
+public struct RepMetrics: Equatable, Codable, Sendable {
     public let rangeMeters: Double
     public let eccentricSeconds: Double
     public let pauseSeconds: Double
@@ -63,7 +63,7 @@ public struct RepMetrics: Equatable, Sendable {
     }
 }
 
-public struct SetMetrics: Equatable, Sendable {
+public struct SetMetrics: Equatable, Codable, Sendable {
     public let reps: [RepMetrics]
     public let velocityLossPercent: Double
 

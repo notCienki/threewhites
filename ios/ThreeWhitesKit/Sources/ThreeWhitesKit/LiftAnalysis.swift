@@ -1,8 +1,29 @@
 import CoreGraphics
 import Foundation
 
-public enum AnalysisMode: Sendable {
+public enum AnalysisMode: String, Codable, Sendable {
     case training, ipf
+}
+
+/// Something the user should know about how the recording was measured.
+public enum AnalysisNote: String, Codable, Sendable {
+    case scaleAdjusted, occludedMovementSkipped, noRepsFound, seedLost
+
+    public var text: String {
+        switch self {
+        case .scaleAdjusted: String(localized: "Skala poprawiona na podstawie zakresu ruchu", bundle: .module)
+        case .occludedMovementSkipped: String(localized: "Pominięto ruch z zasłoniętym talerzem", bundle: .module)
+        case .noRepsFound: String(localized: "Nie znaleziono powtórzeń", bundle: .module)
+        case .seedLost: String(localized: "Talerz zgubiony zaraz po stuknięciu", bundle: .module)
+        }
+    }
+}
+
+/// Plate centre at a moment of the video, normalised to the analysed frame (0...1, y down).
+public struct BarPathSample: Codable, Equatable, Sendable {
+    public let time: Double
+    public let x: Double
+    public let y: Double
 }
 
 public struct AnalysisOptions: Sendable {
@@ -19,23 +40,26 @@ public struct AnalysisOptions: Sendable {
     }
 }
 
-public struct RepAnalysis: Sendable {
+public struct RepAnalysis: Codable, Equatable, Sendable {
     public let phases: RepPhases
     public let metrics: RepMetrics
     public let verdict: RepVerdict?
 }
 
-public struct SetAnalysis: Sendable {
+public struct SetAnalysis: Codable, Equatable, Sendable {
     public let reps: [RepAnalysis]
     public let metrics: SetMetrics
     public let timeRange: ClosedRange<Double>
+    public let barPath: [BarPathSample]
 }
 
-public struct AnalysisResult: Sendable {
+public struct AnalysisResult: Codable, Equatable, Sendable {
     public let sets: [SetAnalysis]
     public let trackingConfidence: Double
     public let scaleAdjusted: Bool
-    public let notes: [String]
+    public let notes: [AnalysisNote]
+    public let fps: Double
+    public let frameSize: CGSize
 }
 
 public enum AnalysisOutcome: @unchecked Sendable {
@@ -52,6 +76,18 @@ public actor LiftAnalyzer {
     static let minRepCoverage = 0.8
     static let deadliftPoseStepSeconds = 0.25
     static let rescaledConfidence = 0.8
+    static let seedCheckSeconds = 2.0
+    static let minSeedCoverage = 0.1
+    static let barPathMarginSeconds = 0.5
+    static let barPathStride = 2
+
+    /// Decoding and tracking block their thread for seconds, so they run on the analyzer's own queue
+    /// rather than on the shared concurrency pool, which other tasks (and other analyses) need.
+    private let queue = DispatchSerialQueue(label: "pl.threewhites.analysis", qos: .userInitiated)
+
+    public nonisolated var unownedExecutor: UnownedSerialExecutor {
+        queue.asUnownedSerialExecutor()
+    }
 
     public init() {}
 
@@ -69,10 +105,12 @@ public actor LiftAnalyzer {
             }
         }
         progress(0.15)
-        let trajectory = try PlateTracker.track(source: reader, seed: plate)
+        try Task.checkCancellation()
+        let trajectory = try PlateTracker.track(source: reader, seed: plate) { Task.isCancelled }
+        try Task.checkCancellation()
         progress(0.75)
 
-        var notes: [String] = []
+        var notes: [AnalysisNote] = Self.isSeedLost(trajectory, seed: plate) ? [.seedLost] : []
         var diameter = options.plateDiameterMeters
         var signal = TrajectoryCleaner.signal(from: trajectory, plateDiameterMeters: diameter)
         var candidates = RepSegmenter.reps(in: signal, lift: options.lift)
@@ -85,20 +123,23 @@ public actor LiftAnalyzer {
             diameter *= calibration.metersPerPixel / signal.metersPerPixel
             signal = TrajectoryCleaner.signal(from: trajectory, plateDiameterMeters: diameter)
             candidates = RepSegmenter.reps(in: signal, lift: options.lift)
-            notes.append(String(localized: "Skala poprawiona na podstawie zakresu ruchu", bundle: .module))
+            notes.append(.scaleAdjusted)
         }
         let reps = candidates.filter { Self.isReliable($0, points: trajectory.points) }
         if reps.count < candidates.count {
-            notes.append(String(localized: "Pominięto ruch z zasłoniętym talerzem", bundle: .module))
+            notes.append(.occludedMovementSkipped)
         }
         let groups = SetSegmenter.sets(reps, in: signal, lift: options.lift)
+        if groups.isEmpty { notes.append(.noRepsFound) }
         let confidence = Self.trackingConfidence(groups, points: trajectory.points) * (calibration.adjusted ? Self.rescaledConfidence : 1)
 
         let poses = options.mode == .ipf
             ? try await PoseExtractor.poses(reader: reader, frames: Self.poseFrames(reps, lift: options.lift, signal: signal),
                                             lift: options.lift, nearBar: Self.barPosition(trajectory))
             : []
+        try Task.checkCancellation()
         progress(0.95)
+        let frameSize = CGSize(width: reader.info.width, height: reader.info.height)
 
         let sets = groups.map { group in
             let analyses = group.map { rep in
@@ -107,11 +148,33 @@ public actor LiftAnalyzer {
                                 ? Self.verdict(rep, signal: signal, poses: poses, trajectory: trajectory, lift: options.lift, confidence: confidence)
                                 : nil)
             }
+            let first = group.first?.start ?? 0, last = group.last?.end ?? 0
             return SetAnalysis(reps: analyses, metrics: SetMetrics(reps: analyses.map(\.metrics)),
-                               timeRange: Double(group.first?.start ?? 0) / signal.fps...Double(group.last?.end ?? 0) / signal.fps)
+                               timeRange: Double(first) / signal.fps...Double(last) / signal.fps,
+                               barPath: Self.barPath(trajectory, frames: first...last, frameSize: frameSize))
         }
         progress(1)
-        return .done(AnalysisResult(sets: sets, trackingConfidence: confidence, scaleAdjusted: calibration.adjusted, notes: notes))
+        return .done(AnalysisResult(sets: sets, trackingConfidence: confidence, scaleAdjusted: calibration.adjusted,
+                                    notes: notes, fps: signal.fps, frameSize: frameSize))
+    }
+
+    /// The plate disappeared right after the seed: the tap or the seed missed it.
+    private static func isSeedLost(_ trajectory: Trajectory, seed: PlateSeed) -> Bool {
+        let after = (seed.frameIndex + 1)..<min(trajectory.points.count, seed.frameIndex + 1 + Int(seedCheckSeconds * trajectory.fps))
+        guard !after.isEmpty else { return false }
+        return Double(trajectory.points[after].compactMap { $0 }.count) / Double(after.count) < minSeedCoverage
+    }
+
+    private static func barPath(_ trajectory: Trajectory, frames: ClosedRange<Int>, frameSize: CGSize) -> [BarPathSample] {
+        let margin = Int(barPathMarginSeconds * trajectory.fps)
+        let position = barPosition(trajectory)
+        let span = max(0, frames.lowerBound - margin)...min(trajectory.points.count - 1, frames.upperBound + margin)
+        return Swift.stride(from: span.lowerBound, through: span.upperBound, by: barPathStride).compactMap { index in
+            position(index).map {
+                BarPathSample(time: Double(index) / trajectory.fps,
+                              x: min(1, max(0, $0.x / frameSize.width)), y: min(1, max(0, $0.y / frameSize.height)))
+            }
+        }
     }
 
     /// A rep is trusted only when the plate was seen, and matched well, through the whole movement.

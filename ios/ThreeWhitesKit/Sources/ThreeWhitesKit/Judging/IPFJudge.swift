@@ -1,10 +1,10 @@
 import Foundation
 
-public enum VerdictColor: Sendable {
+public enum VerdictColor: String, Codable, Sendable {
     case white, red, none
 }
 
-public struct RepVerdict: Equatable, Sendable {
+public struct RepVerdict: Equatable, Codable, Sendable {
     public let color: VerdictColor
     public let criteria: [CriterionResult]
 

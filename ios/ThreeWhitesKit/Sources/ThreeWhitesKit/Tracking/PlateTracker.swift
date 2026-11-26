@@ -25,14 +25,20 @@ public enum PlateTracker {
     static let fineMargin = 3
     static let backwardChunk = 120
 
-    public static func track(source: FrameSource, seed: PlateSeed) throws -> Trajectory {
-        try track(source: source, seed: seed, verticalSearch: verticalSearch)
+    static let cancellationCheckFrames = 120
+
+    /// `isCancelled` is polled every few seconds of video; a cancelled run throws `CancellationError`.
+    public static func track(source: FrameSource, seed: PlateSeed,
+                             isCancelled: () -> Bool = { false }) throws -> Trajectory {
+        try track(source: source, seed: seed, verticalSearch: verticalSearch, isCancelled: isCancelled)
     }
 
-    static func track(source: FrameSource, seed: PlateSeed, verticalSearch: Double) throws -> Trajectory {
+    static func track(source: FrameSource, seed: PlateSeed, verticalSearch: Double,
+                      isCancelled: () -> Bool = { false }) throws -> Trajectory {
         var points = [TrackedPoint?](repeating: nil, count: source.frameCount)
         var forward: State?
         try source.read(range: seed.frameIndex..<source.frameCount) { frame in
+            if frame.index.isMultiple(of: cancellationCheckFrames), isCancelled() { throw CancellationError() }
             guard frame.index < points.count else { return }
             if forward == nil { forward = State(seed: seed, frame: frame, verticalSearch: verticalSearch) }
             points[frame.index] = forward?.step(frame)
@@ -45,6 +51,7 @@ public enum PlateTracker {
         while upper > 0 {
             let lower = max(0, upper - backwardChunk)
             var chunk: [GrayFrame] = []
+            if isCancelled() { throw CancellationError() }
             try source.read(range: lower..<upper) { chunk.append($0) }
             for frame in chunk.reversed() { points[frame.index] = backward.step(frame) }
             upper = lower

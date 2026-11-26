@@ -2,7 +2,7 @@ import Foundation
 
 /// Frame indices of one repetition. `turn` is the bottom (squat, bench) or the lockout (deadlift).
 /// For the deadlift `pauseStart == pauseEnd == turn`.
-public struct RepPhases: Equatable, Sendable {
+public struct RepPhases: Equatable, Codable, Sendable {
     public let start: Int
     public let turn: Int
     public let pauseStart: Int
