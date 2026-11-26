@@ -181,8 +181,9 @@ private struct LightDot: View {
             .fill(Color.tw(.lightOff))
             .overlay(Circle().fill(litColor).opacity(litOpacity))
             .overlay {
+                // A white light on a warm-white card needs a visible rim, more so at list size.
                 if scheme == .light {
-                    Circle().strokeBorder(Color.tw(.line), lineWidth: 1)
+                    Circle().strokeBorder(Color.tw(.textSecondary).opacity(size < 12 ? 0.55 : 0.3), lineWidth: 1)
                 }
             }
             .shadow(color: glow, radius: 6)

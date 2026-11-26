@@ -13,9 +13,10 @@ struct ResultView: View {
     @State private var weight: Double?
     @State private var reps = 0
     @State private var isEditingWeight = false
+    @State private var rpe: Double?
+    @State private var note = ""
     @State private var selectedRep: Int?
     @State private var isConfirmingDiscard = false
-    @State private var isConfirmingDelete = false
     @State private var revealedPlate: RecordPlate?
     @State private var insights: [String] = []
     /// A set is committed once: the record reveal can end by a tap and by its timer.
@@ -44,7 +45,7 @@ struct ResultView: View {
                 }
                 if isSaved {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button(role: .destructive) { isConfirmingDelete = true } label: { Image(systemName: "trash") }
+                        Button(role: .destructive) { delete() } label: { Image(systemName: "trash") }
                             .accessibilityLabel("Usuń serię")
                     }
                 }
@@ -57,8 +58,8 @@ struct ResultView: View {
             }
         }
         .sheet(isPresented: $isEditingWeight) {
-            WeightSheet(weight: $weight, reps: $reps, lift: liftSet.lift)
-                .presentationDetents([.height(340)])
+            WeightSheet(weight: $weight, reps: $reps, rpe: $rpe, note: $note, lift: liftSet.lift)
+                .presentationDetents([.medium, .large])
                 .tint(Color.tw(.text))
         }
         .sheet(item: $selectedRep) { index in
@@ -71,11 +72,6 @@ struct ResultView: View {
             Button("Odrzuć", role: .destructive) { try? app.session.skipCurrent(); app.changed() }
         } message: {
             Text("Wyniki tej serii nie trafią do historii. \(RecordingFate.text(for: liftSet.video))")
-        }
-        .confirmationDialog("Usunąć serię z historii?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
-            Button("Usuń", role: .destructive) { delete() }
-        } message: {
-            Text(RecordingFate.text(for: liftSet.video))
         }
         .onAppear {
             prefill()
@@ -135,6 +131,14 @@ struct ResultView: View {
                     }
                 }
             }
+            if let saved = liftSet.note, isSaved {
+                TWCard {
+                    VStack(alignment: .leading, spacing: 6) {
+                        TWLabel("Notatka")
+                        Text(saved).twText(.body).foregroundStyle(Color.tw(.text))
+                    }
+                }
+            }
             if !analysis.notes.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(analysis.notes, id: \.self) { note in
@@ -151,7 +155,9 @@ struct ResultView: View {
             Button { isEditingWeight = true } label: {
                 Group {
                     if let weight {
-                        Text(TWFormat.set(kg: weight, reps: reps)).twText(.metricValue)
+                        Text(rpe.map { "\(TWFormat.set(kg: weight, reps: reps)) · RPE \($0.formatted(.number.precision(.fractionLength(0...1))))" }
+                             ?? TWFormat.set(kg: weight, reps: reps))
+                            .twText(.metricValue)
                     } else {
                         Text("Wpisz ciężar").font(.headline)
                     }
@@ -181,13 +187,15 @@ struct ResultView: View {
 
     private func prefill() {
         reps = liftSet.reps
+        rpe = liftSet.rpe
+        note = liftSet.note ?? ""
         weight = liftSet.weightKg ?? (try? app.history.suggestedWeight(for: liftSet.lift)) ?? nil
     }
 
     private func save() {
         guard let weight else { return }
         if isSaved {
-            try? app.history.update(liftSet, weightKg: weight, reps: reps)
+            try? app.history.update(liftSet, weightKg: weight, reps: reps, rpe: rpe, note: note)
             app.changed()
             close()
             return
@@ -207,7 +215,7 @@ struct ResultView: View {
     private func commit() {
         guard !committed, let weight else { return }
         committed = true
-        try? app.session.save(weightKg: weight, reps: reps)
+        try? app.session.save(weightKg: weight, reps: reps, rpe: rpe, note: note)
         app.changed()
     }
 
@@ -221,10 +229,9 @@ struct ResultView: View {
     }
 
     private func delete() {
-        try? app.history.delete(liftSet)
         app.session.reset()
         app.isResultOpen = false
-        app.changed()
+        app.deleteWithUndo(liftSet)
     }
 
     private func median(_ values: [Double]) -> Double {

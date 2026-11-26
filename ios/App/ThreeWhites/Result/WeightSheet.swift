@@ -3,12 +3,16 @@ import ThreeWhitesCore
 import ThreeWhitesDesign
 import ThreeWhitesKit
 
-/// Weight in 2.5 kg steps (or typed), and the rep count, which the engine detected but the lifter may correct.
+/// Weight in 2.5 kg steps (or typed), the rep count (detected, but the lifter may correct it), RPE and a note.
 struct WeightSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var weight: Double?
     @Binding var reps: Int
+    @Binding var rpe: Double?
+    @Binding var note: String
     let lift: Lift
+
+    private static let rpeValues = Array(stride(from: 6.0, through: 10.0, by: 0.5))
 
     @State private var entry = WeightEntry(kg: 0)
     @State private var typed = ""
@@ -34,6 +38,29 @@ struct WeightSheet: View {
                 Text("Powtórzenia: \(reps)").twText(.body)
             }
             .padding(.horizontal, 8)
+            VStack(alignment: .leading, spacing: 8) {
+                TWLabel("RPE")
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(Self.rpeValues, id: \.self) { value in
+                            Button { rpe = rpe == value ? nil : value } label: {
+                                Text(value.formatted(.number.precision(.fractionLength(0...1))))
+                                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                                    .frame(minWidth: 44, minHeight: 36)
+                                    .foregroundStyle(rpe == value ? Color.tw(.background) : Color.tw(.text))
+                                    .background(rpe == value ? Color.tw(.text) : Color.tw(.surface), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("RPE \(value.formatted())")
+                            .accessibilityAddTraits(rpe == value ? .isSelected : [])
+                        }
+                    }
+                }
+                TextField("Notatka (opcjonalnie)", text: $note, axis: .vertical)
+                    .lineLimit(1...3)
+                    .padding(10)
+                    .background(Color.tw(.surface), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
             Button("Gotowe") {
                 if entry.kg > 0 { weight = entry.kg }
                 dismiss()

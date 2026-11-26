@@ -4,7 +4,7 @@ import ThreeWhitesDesign
 
 struct BestSetsSection: View {
     let best: [BestSet]
-    let open: (LiftSet) -> Void
+    let open: (LiftSet, String) -> Void
 
     var body: some View {
         TWCard {
@@ -16,7 +16,7 @@ struct BestSetsSection: View {
                 }
                 ForEach(best, id: \.reps) { row in
                     if row.reps != best.first?.reps { Divider().overlay(Color.tw(.line)) }
-                    Button { open(row.liftSet) } label: {
+                    Button { open(row.liftSet, "best-\(row.reps)") } label: {
                         HStack {
                             Text("× \(row.reps)").twText(.body).foregroundStyle(Color.tw(.textSecondary))
                             Spacer()
@@ -26,6 +26,7 @@ struct BestSetsSection: View {
                         }
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
+                        .resultZoomSource("best-\(row.reps)")
                     }
                     .buttonStyle(.plain)
                 }

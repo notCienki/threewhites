@@ -6,7 +6,6 @@ import ThreeWhitesKit
 struct HistoryView: View {
     @Environment(AppModel.self) private var app
     @State private var days: [HistoryDay] = []
-    @State private var pendingDelete: LiftSet?
 
     var body: some View {
         NavigationStack {
@@ -22,10 +21,11 @@ struct HistoryView: View {
                         ForEach(days) { day in
                             Section {
                                 ForEach(day.rows) { row in
-                                    HistoryRow(row: row) { app.open([row.liftSet]) }
+                                    HistoryRow(row: row) { app.open([row.liftSet], from: ZoomID.set(row.liftSet.id)) }
+                                        .resultZoomSource(ZoomID.set(row.liftSet.id))
                                         .listRowBackground(Color.tw(.surface))
                                         .contextMenu {
-                                            Button("Usuń", systemImage: "trash", role: .destructive) { pendingDelete = row.liftSet }
+                                            Button("Usuń", systemImage: "trash", role: .destructive) { app.deleteWithUndo(row.liftSet) }
                                         }
                                 }
                             } header: {
@@ -38,15 +38,6 @@ struct HistoryView: View {
             }
             .background(Color.tw(.background))
             .navigationTitle("Historia")
-            .confirmationDialog("Usunąć serię z historii?", isPresented: .init(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
-                                titleVisibility: .visible) {
-                Button("Usuń", role: .destructive) {
-                    if let set = pendingDelete { try? app.history.delete(set); app.changed() }
-                    pendingDelete = nil
-                }
-            } message: {
-                Text(pendingDelete.map { RecordingFate.text(for: $0.video) } ?? "")
-            }
         }
         .task(id: app.revision) { days = HistoryDay.build(from: app) }
     }
@@ -64,9 +55,9 @@ struct HistoryDay: Identifiable {
         let recordIDs = Set(RecordService.plates(from: saved).compactMap { plate in
             saved.first { $0.lift == plate.lift && $0.reps == plate.reps && $0.weightKg == plate.weightKg && $0.date == plate.date }?.id
         })
-        return ((try? app.history.days(calendar: calendar)) ?? []).map { section in
+        return ((try? app.history.days(calendar: calendar)) ?? []).filter { $0.sets.contains { !app.isHidden($0) } }.map { section in
             HistoryDay(id: section.day, title: title(section.day, calendar: calendar),
-                       rows: section.sets.map { HistoryRowModel(liftSet: $0, isRecord: recordIDs.contains($0.id)) })
+                       rows: section.sets.filter { !app.isHidden($0) }.map { HistoryRowModel(liftSet: $0, isRecord: recordIDs.contains($0.id)) })
         }
     }
 
@@ -111,7 +102,9 @@ private struct HistoryRow: View {
                 if row.isRecord { RecordMark() }
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(TWFormat.set(kg: row.liftSet.weightKg ?? 0, reps: row.liftSet.reps)).twText(.metricValue)
-                    Text(TWFormat.velocity(row.meanVelocity)).twText(.caption).foregroundStyle(Color.tw(.textSecondary))
+                    Text(row.liftSet.rpe.map { "\(TWFormat.velocity(row.meanVelocity)) · RPE \($0.formatted(.number.precision(.fractionLength(0...1))))" }
+                         ?? TWFormat.velocity(row.meanVelocity))
+                        .twText(.caption).foregroundStyle(Color.tw(.textSecondary))
                 }
             }
             .frame(minHeight: 48)

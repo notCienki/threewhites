@@ -4,6 +4,7 @@ import ThreeWhitesDesign
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    @Namespace private var zoom
     @State private var tab = AppTab(rawValue: UserDefaults.standard.string(forKey: "startTab") ?? "") ?? .training
 
     var body: some View {
@@ -16,11 +17,18 @@ struct RootView: View {
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
         .ignoresSafeArea(edges: .bottom)
-        .safeAreaInset(edge: .bottom) { SwipeTabBar(selection: $tab) }
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 10) {
+                UndoToast()
+                SwipeTabBar(selection: $tab)
+            }
+            .animation(.spring(duration: 0.35, bounce: 0.15), value: model.pendingDeletion?.id)
+        }
+        .environment(\.resultZoom, zoom)
         .background(Color.tw(.background))
         .tint(Color.tw(.text))
         .fullScreenCover(isPresented: $model.isResultOverTabs) {
-            SessionFlowView()
+            SessionFlowView().resultZoomTransition(from: model.zoomSource)
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             switch phase {

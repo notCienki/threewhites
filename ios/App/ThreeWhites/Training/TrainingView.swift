@@ -16,11 +16,12 @@ struct TrainingView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     ForEach(model.drafts()) { draft in
-                        DraftRow(set: draft) { open([draft]) }
+                        DraftRow(set: draft) { model.open([draft], from: ZoomID.set(draft.id)) }
+                            .resultZoomSource(ZoomID.set(draft.id))
                     }
                     NewSetCard(onRecord: { model.isCameraOpen = true }, onImport: { isPickingVideo = true })
                         .matchedTransitionSource(id: "camera", in: transition)
-                    RecentCard(latest: model.latestByLift(), hasRecord: model.hasRecord) { open([$0]) }
+                    RecentCard(latest: model.latestByLift(), hasRecord: model.hasRecord) { model.open([$0], from: $1) }
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
@@ -37,10 +38,6 @@ struct TrainingView: View {
                 Task { await model.importVideo(item) }
             }
         }
-    }
-
-    private func open(_ sets: [LiftSet]) {
-        model.open(sets)
     }
 }
 

@@ -34,6 +34,15 @@ struct CameraView: View {
                               settings: true)
             }
         }
+        .overlay {
+            if camera.status == .ready && !app.preferences.hasSeenFilmingGuide {
+                ZStack {
+                    Color.black.opacity(0.5).ignoresSafeArea()
+                    FilmingGuide { withAnimation(.spring(duration: 0.35)) { app.preferences.hasSeenFilmingGuide = true } }
+                }
+                .transition(.opacity)
+            }
+        }
         .preferredColorScheme(.dark)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)

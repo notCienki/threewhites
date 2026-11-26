@@ -25,7 +25,7 @@ struct ProfileView: View {
                         ForEach(Lift.allCases, id: \.self) { Text($0.displayName).tag($0) }
                     }
                     .pickerStyle(.segmented)
-                    BestSetsSection(best: data.best) { app.open([$0]) }
+                    BestSetsSection(best: data.best) { app.open([$0], from: $1) }
                     OneRepMaxChart(points: data.oneRepMax)
                     LoadVelocityChart(points: data.loadVelocity)
                 }

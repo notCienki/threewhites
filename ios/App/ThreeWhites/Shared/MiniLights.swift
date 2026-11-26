@@ -16,8 +16,8 @@ struct RecordMark: View {
     var body: some View {
         Circle()
             .fill(Color.tw(.lightOn))
-            .overlay(Circle().inset(by: 3).stroke(Color.tw(.lightOff), lineWidth: 1))
-            .overlay(Circle().stroke(Color.tw(.line), lineWidth: 0.5))
+            .overlay(Circle().inset(by: 3).stroke(Color.tw(.textSecondary).opacity(0.35), lineWidth: 1))
+            .overlay(Circle().strokeBorder(Color.tw(.textSecondary).opacity(0.55), lineWidth: 1))
             .frame(width: 14, height: 14)
             .accessibilityLabel("Rekord")
     }

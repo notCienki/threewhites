@@ -20,6 +20,11 @@ final class AppModel {
     let preferences: TrainingPreferences
 
     var isCameraOpen = false
+    /// A deleted set kept for a few seconds so it can be brought back.
+    private(set) var pendingDeletion: LiftSet?
+    private var hiddenSetIDs: Set<UUID> = []
+    /// The list row a result was opened from, for the zoom transition.
+    private(set) var zoomSource: String?
     var isResultOpen = false
     /// Bumped after every change to saved sets so lists recompute.
     private(set) var revision = 0
@@ -45,6 +50,7 @@ final class AppModel {
                                        plateDiameterMeters: preferences.capture.plateDiameterMeters)
         context.insert(pending)
         try? context.save()
+        zoomSource = nil
         isResultOpen = true
         Task {
             await session.start(pending)
@@ -66,6 +72,7 @@ final class AppModel {
 
     /// Locking the phone stops an analysis (Vision is unreliable in the background); it starts again on return.
     func enterBackground() {
+        commitPendingDeletion()
         if case .analyzing = session.phase { session.cancel() }
     }
 
@@ -122,7 +129,8 @@ final class AppModel {
         set { if !newValue { isResultOpen = false } }
     }
 
-    func open(_ sets: [LiftSet]) {
+    func open(_ sets: [LiftSet], from source: String? = nil) {
+        zoomSource = source
         session.review(sets)
         isResultOpen = true
     }
@@ -132,18 +140,52 @@ final class AppModel {
     }
 
     func latestByLift() -> [Lift: LiftSet] {
-        _ = revision
-        return (try? history.latestByLift()) ?? [:]
+        var latest: [Lift: LiftSet] = [:]
+        for set in savedSets() where latest[set.lift] == nil { latest[set.lift] = set }
+        return latest
     }
 
     func drafts() -> [LiftSet] {
         _ = revision
-        return (try? history.drafts()) ?? []
+        return ((try? history.drafts()) ?? []).filter { !hiddenSetIDs.contains($0.id) }
     }
 
     func savedSets() -> [LiftSet] {
         _ = revision
-        return (try? history.savedSets()) ?? []
+        return ((try? history.savedSets()) ?? []).filter { !hiddenSetIDs.contains($0.id) }
+    }
+
+    func isHidden(_ set: LiftSet) -> Bool {
+        hiddenSetIDs.contains(set.id)
+    }
+
+    static let undoSeconds = 4.0
+
+    /// Removes the set from view at once and deletes it for good unless „Cofnij” is tapped within a few seconds.
+    func deleteWithUndo(_ set: LiftSet) {
+        commitPendingDeletion()
+        hiddenSetIDs.insert(set.id)
+        pendingDeletion = set
+        changed()
+        let id = set.id
+        Task {
+            try? await Task.sleep(for: .seconds(Self.undoSeconds))
+            if pendingDeletion?.id == id { commitPendingDeletion() }
+        }
+    }
+
+    func undoDeletion() {
+        if let set = pendingDeletion { hiddenSetIDs.remove(set.id) }
+        pendingDeletion = nil
+        changed()
+    }
+
+    func commitPendingDeletion() {
+        guard let set = pendingDeletion else { return }
+        pendingDeletion = nil
+        try? history.delete(set)
+        hiddenSetIDs.remove(set.id)
+        changed()
     }
 
     func hasRecord(_ set: LiftSet) -> Bool {

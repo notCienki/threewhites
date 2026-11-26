@@ -7,7 +7,7 @@ struct RecentCard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let latest: [Lift: LiftSet]
     let hasRecord: (LiftSet) -> Bool
-    let open: (LiftSet) -> Void
+    let open: (LiftSet, String) -> Void
 
     var body: some View {
         TWCard {
@@ -31,7 +31,7 @@ struct RecentCard: View {
     @ViewBuilder
     private func row(_ lift: Lift, _ set: LiftSet?) -> some View {
         Button {
-            if let set { open(set) }
+            if let set { open(set, ZoomID.set(set.id)) }
         } label: {
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
@@ -51,6 +51,7 @@ struct RecentCard: View {
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .resultZoomSource(set.map { ZoomID.set($0.id) } ?? lift.rawValue)
             .padding(.vertical, typeSize.isAccessibilitySize ? 6 : 0)
             .contentShape(Rectangle())
         }

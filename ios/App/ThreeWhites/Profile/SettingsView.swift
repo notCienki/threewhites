@@ -4,6 +4,7 @@ import ThreeWhitesDesign
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         @Bindable var preferences = app.preferences
@@ -35,6 +36,12 @@ struct SettingsView: View {
                 Text("Nagrywanie")
             } footer: {
                 Text("60 kl./s mierzy prędkość dokładniej. 4K wydłuża analizę mniej więcej dwukrotnie.")
+            }
+            Section("Pomoc") {
+                NavigationLink("Jak nagrywać") {
+                    ScrollView { FilmingGuide { dismiss() } }.background(Color.tw(.background))
+                }
+                .listRowBackground(Color.tw(.surface))
             }
             Section("Informacje") {
                 NavigationLink("Polityka prywatności") { PrivacyPolicyView() }

@@ -38,7 +38,6 @@ public struct RecordRackView: View {
                         Text("Brak rekordów", bundle: DesignStrings.bundle)
                             .twText(.caption)
                             .foregroundStyle(Color.tw(.textSecondary))
-                            .frame(height: 100, alignment: .center)
                     } else {
                         rack(section.plates)
                     }
