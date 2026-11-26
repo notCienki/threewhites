@@ -21,6 +21,7 @@ public final class TrainingPreferences {
     }
 
     public var appearance: Appearance { didSet { defaults.set(appearance.rawValue, forKey: Key.appearance) } }
+    public var hasSeenFilmingGuide: Bool { didSet { defaults.set(hasSeenFilmingGuide, forKey: Key.filmingGuide) } }
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -29,6 +30,7 @@ public final class TrainingPreferences {
         capture = defaults.data(forKey: Key.capture).flatMap { try? JSONDecoder().decode(CaptureSettings.self, from: $0) }
             ?? CaptureSettings()
         appearance = defaults.string(forKey: Key.appearance).flatMap(Appearance.init(rawValue:)) ?? .system
+        hasSeenFilmingGuide = defaults.bool(forKey: Key.filmingGuide)
     }
 
     /// Expected plate radius in analysis-frame pixels: the last confirmed one for this lift, else a typical size.
@@ -46,6 +48,7 @@ public final class TrainingPreferences {
         static let mode = "training.mode"
         static let capture = "training.capture"
         static let appearance = "app.appearance"
+        static let filmingGuide = "camera.filmingGuideSeen"
         static func plateRadius(_ lift: Lift) -> String { "training.plateRadius.\(lift.rawValue)" }
     }
 }

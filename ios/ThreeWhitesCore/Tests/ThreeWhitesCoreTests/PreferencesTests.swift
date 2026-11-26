@@ -51,4 +51,12 @@ import ThreeWhitesKit
         first.appearance = .dark
         #expect(TrainingPreferences(defaults: defaults).appearance == .dark)
     }
+
+    @Test func filmingGuideIsShownOnce() {
+        let defaults = freshDefaults()
+        let first = TrainingPreferences(defaults: defaults)
+        #expect(!first.hasSeenFilmingGuide)
+        first.hasSeenFilmingGuide = true
+        #expect(TrainingPreferences(defaults: defaults).hasSeenFilmingGuide)
+    }
 }

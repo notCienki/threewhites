@@ -19,6 +19,9 @@ public final class LiftSet {
     public var setIndex: Int
     public var setCount: Int
     public var plateDiameterMeters: Double
+    /// Rate of perceived exertion, 6–10 in half steps, when the lifter gave one.
+    public var rpe: Double?
+    public var note: String?
     /// Decoded once: lists and the result screen read the analysis many times.
     @Transient @ObservationIgnored private var decoded: StoredSetAnalysis?
 

@@ -20,9 +20,10 @@ public final class HistoryStore {
         self.onDelete = onDelete
     }
 
-    public func save(_ set: LiftSet, weightKg: Double, reps: Int) throws {
-        set.weightKg = weightKg
-        set.reps = reps
+    public static let rpeScale = 6.0...10.0
+
+    public func save(_ set: LiftSet, weightKg: Double, reps: Int, rpe: Double? = nil, note: String? = nil) throws {
+        apply(to: set, weightKg: weightKg, reps: reps, rpe: rpe, note: note)
         set.status = .saved
         try context.save()
     }
@@ -34,10 +35,18 @@ public final class HistoryStore {
         release(video)
     }
 
-    public func update(_ set: LiftSet, weightKg: Double, reps: Int) throws {
+    public func update(_ set: LiftSet, weightKg: Double, reps: Int, rpe: Double? = nil, note: String? = nil) throws {
+        apply(to: set, weightKg: weightKg, reps: reps, rpe: rpe, note: note)
+        try context.save()
+    }
+
+    /// RPE only on the 6–10 scale in half steps; a blank note is no note.
+    private func apply(to set: LiftSet, weightKg: Double, reps: Int, rpe: Double?, note: String?) {
         set.weightKg = weightKg
         set.reps = reps
-        try context.save()
+        set.rpe = rpe.flatMap { Self.rpeScale.contains($0) && ($0 * 2).rounded() == $0 * 2 ? $0 : nil }
+        let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        set.note = trimmed?.isEmpty == false ? trimmed : nil
     }
 
     public func delete(_ set: LiftSet) throws {

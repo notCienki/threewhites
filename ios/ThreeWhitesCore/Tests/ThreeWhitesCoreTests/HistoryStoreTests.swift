@@ -125,4 +125,23 @@ import ThreeWhitesKit
         #expect(a.video == .gallery(assetID: "G"))
         #expect(b.video == .gallery(assetID: "G"))
     }
+
+    @Test func savingKeepsRpeAndNote() throws {
+        let context = try inMemoryContext()
+        let draft = insertSet(context)
+        let store = HistoryStore(context: context)
+        try store.save(draft, weightKg: 140, reps: 3, rpe: 8.5, note: "  łokcie uciekały ")
+        #expect(draft.rpe == 8.5)
+        #expect(draft.note == "łokcie uciekały")
+        try store.update(draft, weightKg: 140, reps: 3, rpe: nil, note: "   ")
+        #expect(draft.rpe == nil)
+        #expect(draft.note == nil)
+    }
+
+    @Test func rpeOutsideTheScaleIsDropped() throws {
+        let context = try inMemoryContext()
+        let draft = insertSet(context)
+        try HistoryStore(context: context).save(draft, weightKg: 140, reps: 3, rpe: 11, note: nil)
+        #expect(draft.rpe == nil)
+    }
 }

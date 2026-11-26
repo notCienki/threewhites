@@ -105,9 +105,9 @@ public final class AnalysisSession {
         phase = .needsTap(frameIndex: 0, image: image)
     }
 
-    public func save(weightKg: Double, reps: Int) throws {
+    public func save(weightKg: Double, reps: Int, rpe: Double? = nil, note: String? = nil) throws {
         guard case .results(let sets, let current) = phase else { return }
-        try history.save(sets[current], weightKg: weightKg, reps: reps)
+        try history.save(sets[current], weightKg: weightKg, reps: reps, rpe: rpe, note: note)
         advance(sets, from: current)
     }
 
