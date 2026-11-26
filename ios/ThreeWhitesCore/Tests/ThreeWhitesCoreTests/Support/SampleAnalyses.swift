@@ -13,15 +13,18 @@ func sampleVerdict(_ color: VerdictColor, reason: String? = nil, note: String? =
 }
 
 /// A set whose reps have the given mean velocities and (in IPF mode) verdicts.
-func sampleSet(velocities: [Double] = [0.45, 0.4, 0.33], verdicts: [RepVerdict?]? = nil, range: Double = 0.41) -> SetAnalysis {
+func sampleSet(velocities: [Double] = [0.45, 0.4, 0.33], verdicts: [RepVerdict?]? = nil, range: Double = 0.41,
+               sticking: Double? = nil, drift: Double = 0.05, spread: Double = 0) -> SetAnalysis {
     let reps = velocities.enumerated().map { index, velocity in
         RepAnalysis(phases: RepPhases(start: index * 90, turn: index * 90 + 30, pauseStart: index * 90 + 30,
                                       pauseEnd: index * 90 + 45, end: index * 90 + 80),
                     metrics: RepMetrics(rangeMeters: range, eccentricSeconds: 1, pauseSeconds: 0.5, concentricSeconds: 1,
-                                        meanVelocity: velocity, peakVelocity: velocity * 1.6, stickingPoint: nil),
+                                        meanVelocity: velocity, peakVelocity: velocity * 1.6,
+                                        stickingPoint: sticking.map { StickingPoint(heightAboveTurnMeters: $0, fractionOfRange: $0 / range, minVelocity: 0.1) },
+                                        horizontalDriftMeters: drift),
                     verdict: verdicts?[index] ?? nil)
     }
-    return SetAnalysis(reps: reps, metrics: SetMetrics(reps: reps.map(\.metrics)),
+    return SetAnalysis(reps: reps, metrics: SetMetrics(reps: reps.map(\.metrics), pathSpreadMeters: spread),
                        timeRange: 2...Double(velocities.count) * 3 + 2,
                        barPath: [BarPathSample(time: 1.5, x: 0.4, y: 0.6), BarPathSample(time: 3, x: 0.41, y: 0.5)])
 }
