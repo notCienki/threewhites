@@ -18,6 +18,7 @@ public enum PlateTracker {
     static let verticalSearch = 0.6
     static let horizontalSearch = 0.12
     static let minScore: Float = 0.4
+    static let reacquireScore: Float = 0.6
     static let refreshScore: Float = 0.85
     static let refreshWeight: Float = 0.05
     static let coarseFactor = 4
@@ -96,7 +97,9 @@ public enum PlateTracker {
                 isSeedFrame = false
                 return TrackedPoint(x: position.x, y: position.y, score: 1)
             }
-            guard let match = locate(in: frame), match.score >= PlateTracker.minScore else {
+            // Once lost, a weak look-alike must not pull the tracker away: only a clear match picks the plate up again.
+            let required = lost > 0 ? PlateTracker.reacquireScore : PlateTracker.minScore
+            guard let match = locate(in: frame), match.score >= required else {
                 lost += 1
                 return nil
             }
@@ -114,8 +117,8 @@ public enum PlateTracker {
         /// Coarse search on a 4× smaller image, then a sub-pixel refinement at full resolution.
         private func locate(in frame: GrayFrame) -> (center: CGPoint, score: Float)? {
             let factor = PlateTracker.coarseFactor
-            let searchX = Int(radius * PlateTracker.horizontalSearch) + 2 * lost
-            let searchY = Int(radius * verticalSearch) + 2 * lost
+            let searchX = Int(radius * PlateTracker.horizontalSearch)
+            let searchY = Int(radius * verticalSearch)
             let left = Int(position.x - offset.x) - searchX
             let top = Int(position.y - offset.y) - searchY
             let x0 = max(0, left), y0 = max(0, top)

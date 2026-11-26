@@ -40,4 +40,13 @@ import Testing
         #expect(t.frameWidth == 540)
         #expect(abs(t.fps - 60) < 0.01)
     }
+
+    @Test func lookAlikePlateNextToTheBarDoesNotCaptureTheTrackerDuringOcclusion() throws {
+        let (frames, truth) = SyntheticFrames.occludedNextToLookAlike(offset: 90, hidden: 20..<60)
+        let trajectory = try PlateTracker.track(source: ArrayFrameSource(frames: frames),
+                                                seed: PlateSeed(frameIndex: 0, center: truth[0], radius: 40))
+        let afterwards = (70..<frames.count).compactMap { index in trajectory.points[index].map { abs($0.x - truth[index].x) } }
+        #expect(!afterwards.isEmpty)
+        #expect(afterwards.allSatisfy { $0 < 3 })
+    }
 }

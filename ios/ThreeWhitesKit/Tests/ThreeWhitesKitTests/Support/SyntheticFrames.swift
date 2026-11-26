@@ -57,7 +57,7 @@ enum SyntheticFrames {
         return GrayFrame(index: index, time: Double(index) / fps, width: width, height: height, pixels: pixels)
     }
 
-    private static func drawPlate(_ context: CGContext, center: CGPoint, radius: Double, shade: Double) {
+    static func drawPlate(_ context: CGContext, center: CGPoint, radius: Double, shade: Double) {
         func circle(_ r: Double, gray: Double) {
             context.setFillColor(gray: gray * shade, alpha: 1)
             context.fillEllipse(in: CGRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r))
@@ -108,4 +108,29 @@ extension SyntheticFrames {
 
 func candidate(at center: CGPoint, frame: Int = 0, radius: Double = 40) -> PlateCandidate {
     PlateCandidate(frameIndex: frame, center: center, radius: radius, ellipseFit: 0.95)
+}
+
+extension SyntheticFrames {
+    /// The barbell plate hidden for `hidden` frames while an identical plate stands `offset` px to its right.
+    static func occludedNextToLookAlike(offset: Double, hidden: Range<Int>, fps: Double = 30, seconds: Double = 3)
+        -> (frames: [GrayFrame], truth: [CGPoint]) {
+        let path = Path.sine(amplitude: 60, period: 2)
+        let count = Int(fps * seconds)
+        let truth = (0..<count).map { path.center(at: Double($0) / fps) }
+        let frames = (0..<count).map { index -> GrayFrame in
+            var pixels = [UInt8](repeating: 40, count: width * height)
+            let context = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+            context.translateBy(x: 0, y: CGFloat(height))
+            context.scaleBy(x: 1, y: -1)
+            drawPlate(context, center: CGPoint(x: 200 + offset, y: 480), radius: 40, shade: 1)
+            drawPlate(context, center: truth[index], radius: 40, shade: 1)
+            if hidden.contains(index) {
+                context.setFillColor(gray: 0.05, alpha: 1)
+                context.fill(CGRect(x: 140, y: 0, width: 120, height: height))
+            }
+            return GrayFrame(index: index, time: Double(index) / fps, width: width, height: height, pixels: pixels)
+        }
+        return (frames, truth)
+    }
 }
