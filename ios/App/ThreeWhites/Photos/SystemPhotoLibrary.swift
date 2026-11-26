@@ -13,16 +13,19 @@ final class SystemPhotoLibrary: PhotoLibrary {
         }
     }
 
+    /// Saves the video first; putting it in the album is best effort, so limited access never blocks the save.
     func save(videoAt url: URL, toAlbum name: String) async throws -> String {
-        let album = try await album(named: name)
         var identifier: String?
         try await PHPhotoLibrary.shared().performChanges {
-            guard let request = PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url),
-                  let placeholder = request.placeholderForCreatedAsset else { return }
-            identifier = placeholder.localIdentifier
-            if let album { PHAssetCollectionChangeRequest(for: album)?.addAssets([placeholder] as NSArray) }
+            identifier = PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)?.placeholderForCreatedAsset?.localIdentifier
         }
         guard let identifier else { throw CocoaError(.fileWriteUnknown) }
+        if let album = try? await album(named: name),
+           let asset = PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil).firstObject {
+            try? await PHPhotoLibrary.shared().performChanges {
+                PHAssetCollectionChangeRequest(for: album)?.addAssets([asset] as NSArray)
+            }
+        }
         return identifier
     }
 
@@ -42,12 +45,26 @@ final class SystemPhotoLibrary: PhotoLibrary {
         PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).count > 0
     }
 
+    private static let albumKey = "photos.albumIdentifier"
+
+    /// The album, found by the identifier remembered when it was created, so it is never created twice.
     private func album(named name: String) async throws -> PHAssetCollection? {
-        if let existing = Self.findAlbum(name) { return existing }
-        try await PHPhotoLibrary.shared().performChanges {
-            PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: name)
+        if let id = UserDefaults.standard.string(forKey: Self.albumKey),
+           let existing = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [id], options: nil).firstObject {
+            return existing
         }
-        return Self.findAlbum(name)
+        if let existing = Self.findAlbum(name) {
+            UserDefaults.standard.set(existing.localIdentifier, forKey: Self.albumKey)
+            return existing
+        }
+        var created: String?
+        try await PHPhotoLibrary.shared().performChanges {
+            created = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: name)
+                .placeholderForCreatedAssetCollection.localIdentifier
+        }
+        guard let created else { return nil }
+        UserDefaults.standard.set(created, forKey: Self.albumKey)
+        return PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [created], options: nil).firstObject
     }
 
     private static func findAlbum(_ name: String) -> PHAssetCollection? {

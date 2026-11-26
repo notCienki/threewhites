@@ -45,7 +45,7 @@ struct HistoryView: View {
                     pendingDelete = nil
                 }
             } message: {
-                Text("Nagranie w galerii zostaje.")
+                Text(pendingDelete.map { RecordingFate.text(for: $0.video) } ?? "")
             }
         }
         .task(id: app.revision) { days = HistoryDay.build(from: app) }

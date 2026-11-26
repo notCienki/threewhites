@@ -5,6 +5,7 @@ import ThreeWhitesDesign
 /// Everything after the recording: analysis, plate tap, results, set by set, until done.
 struct SessionFlowView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -22,10 +23,11 @@ struct SessionFlowView: View {
             case .results(let sets, let current):
                 ResultView(liftSet: sets[current], position: current, count: sets.count)
                     .id(sets[current].id)
-                    .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+                    .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
+                                                                      removal: .opacity))
             case .idle, .finished:
                 if let failure = app.session.failure {
-                    FailureView(text: failure.text) { close() }
+                    FailureView(failure: failure, retry: retry, discard: discard, close: close)
                 }
             }
         }
@@ -34,6 +36,15 @@ struct SessionFlowView: View {
         .onChange(of: app.session.phase) { _, phase in
             if phase == .finished || (phase == .idle && app.session.failure == nil) { close() }
         }
+    }
+
+    private func retry() {
+        guard let recording = app.session.recording else { return }
+        Task { await app.session.start(recording) }
+    }
+
+    private func discard() {
+        try? app.session.discardRecording()
     }
 
     private func close() {
@@ -60,14 +71,22 @@ private enum PhaseKind: Equatable {
 }
 
 private struct FailureView: View {
-    let text: String
+    let failure: AnalysisSession.Failure
+    let retry: () -> Void
+    let discard: () -> Void
     let close: () -> Void
 
     var body: some View {
         VStack(spacing: 20) {
             LightsView(mode: .idle, size: 18)
-            Text(text).twText(.body).multilineTextAlignment(.center).foregroundStyle(Color.tw(.text))
-            Button("Zamknij", action: close).buttonStyle(.glass)
+            Text(failure.text).twText(.body).multilineTextAlignment(.center).foregroundStyle(Color.tw(.text))
+            if failure == .analysisFailed {
+                Button("Spróbuj ponownie", action: retry).buttonStyle(.glassProminent).tint(Color.tw(.text))
+                    .foregroundStyle(Color.tw(.background))
+                Button("Odrzuć nagranie", action: discard).foregroundStyle(Color.tw(.textSecondary)).frame(minHeight: 44)
+            } else {
+                Button("Zamknij", action: close).buttonStyle(.glass)
+            }
         }
         .padding(32)
     }

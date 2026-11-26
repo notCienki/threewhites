@@ -11,6 +11,7 @@ struct TrainingView: View {
     @State private var pickedVideo: PhotosPickerItem?
 
     var body: some View {
+        @Bindable var model = model
         NavigationStack {
             ScrollView {
                 VStack(spacing: 14) {
@@ -26,6 +27,9 @@ struct TrainingView: View {
             }
             .background(Color.tw(.background))
             .navigationTitle("Trening")
+            .fullScreenCover(isPresented: $model.isCameraOpen) {
+                CameraView().navigationTransition(.zoom(sourceID: "camera", in: transition))
+            }
             .photosPicker(isPresented: $isPickingVideo, selection: $pickedVideo, matching: .videos, photoLibrary: .shared())
             .onChange(of: pickedVideo) { _, item in
                 guard let item else { return }

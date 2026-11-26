@@ -14,14 +14,15 @@ struct CameraView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             switch camera.status {
-            case .ready, .starting:
+            case .starting:
+                Color.black.ignoresSafeArea()
+            case .ready:
                 CameraPreview(model: camera) { devicePoint, viewPoint, lock in
                     camera.engine.focus(at: devicePoint, lock: lock)
                     withAnimation(.spring(duration: 0.3)) { focus = FocusMark(point: viewPoint, locked: lock) }
                 }
                 .ignoresSafeArea()
-                .opacity(camera.status == .ready ? 1 : 0)
-                .animation(.easeOut(duration: 0.25), value: camera.status)
+                .transition(.opacity)
                 if let focus, !camera.isRecording {
                     FocusBox(mark: focus) { camera.engine.setExposureBias($0) }
                 }
@@ -40,7 +41,14 @@ struct CameraView: View {
         .onDisappear { camera.stop() }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
-        .onChange(of: app.preferences.capture) { _, settings in camera.apply(settings) }
+        .animation(.easeOut(duration: 0.25), value: camera.status)
+        .onChange(of: app.preferences.capture) { old, new in
+            if old.resolution != new.resolution || old.fps != new.fps { camera.reconfigure(new) }
+            if old.torch != new.torch { camera.engine.setTorch(new.torch) }
+        }
+        .onChange(of: app.isResultOverCamera) { _, covered in
+            covered ? camera.pause() : camera.resume()
+        }
         .fullScreenCover(isPresented: $app.isResultOverCamera) {
             SessionFlowView()
         }
@@ -53,11 +61,18 @@ struct CameraView: View {
             } else {
                 CaptureCapsule(rotation: camera.iconRotation)
                 LiftPill()
-                if let hint = camera.hint { HintPill(hint: hint).transition(.opacity.combined(with: .scale(scale: 0.95))) }
+                if camera.recordingFailed {
+                    MessagePill(text: "Nagranie nie powiodło się. Spróbuj jeszcze raz.")
+                } else if let hint = camera.hint {
+                    HintPill(hint: hint).transition(.opacity.combined(with: .scale(scale: 0.95)))
+                }
             }
             Spacer()
             if !camera.isRecording {
-                LensPicker(lenses: camera.lenses, zoom: camera.zoom, rotation: camera.iconRotation) { camera.select(zoom: $0) }
+                LensPicker(lenses: camera.lenses, zoom: camera.zoom, rotation: camera.iconRotation) { factor in
+                    camera.select(zoom: factor)
+                    app.preferences.capture.lens = camera.lenses.lens(for: factor)
+                }
             }
             HStack {
                 RoundButton(systemImage: "xmark", label: "Zamknij", rotation: camera.iconRotation) { dismiss() }
@@ -210,6 +225,16 @@ private struct HintPill: View {
         .padding(.horizontal, 14).frame(minHeight: 34)
         .glassEffect(.regular, in: .capsule)
         .accessibilityElement(children: .combine)
+    }
+}
+
+private struct MessagePill: View {
+    let text: LocalizedStringKey
+
+    var body: some View {
+        Text(text).font(.footnote.weight(.medium)).foregroundStyle(.white)
+            .padding(.horizontal, 14).frame(minHeight: 34)
+            .glassEffect(.regular, in: .capsule)
     }
 }
 

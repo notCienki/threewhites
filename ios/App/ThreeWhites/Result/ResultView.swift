@@ -18,6 +18,8 @@ struct ResultView: View {
     @State private var isConfirmingDelete = false
     @State private var revealedPlate: RecordPlate?
     @State private var insights: [String] = []
+    /// A set is committed once: the record reveal can end by a tap and by its timer.
+    @State private var committed = false
 
     private var isSaved: Bool { liftSet.status == .saved }
 
@@ -68,12 +70,12 @@ struct ResultView: View {
         .confirmationDialog("Odrzucić serię?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
             Button("Odrzuć", role: .destructive) { try? app.session.skipCurrent(); app.changed() }
         } message: {
-            Text("Wyniki tej serii nie trafią do historii. Nagranie zostaje w galerii.")
+            Text("Wyniki tej serii nie trafią do historii. \(RecordingFate.text(for: liftSet.video))")
         }
         .confirmationDialog("Usunąć serię z historii?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Usuń", role: .destructive) { delete() }
         } message: {
-            Text("Nagranie w galerii zostaje.")
+            Text(RecordingFate.text(for: liftSet.video))
         }
         .onAppear {
             prefill()
@@ -203,7 +205,8 @@ struct ResultView: View {
     }
 
     private func commit() {
-        guard let weight else { return }
+        guard !committed, let weight else { return }
+        committed = true
         try? app.session.save(weightKg: weight, reps: reps)
         app.changed()
     }

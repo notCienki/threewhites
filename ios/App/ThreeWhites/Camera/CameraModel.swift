@@ -17,6 +17,7 @@ final class CameraModel {
     private(set) var isRecording = false
     private(set) var recordingStarted: Date?
     private(set) var hint: SetupHint?
+    private(set) var recordingFailed = false
     /// How far the phone is turned from portrait, for rotating icons (degrees).
     var iconRotation: Double = 0
     var captureRotationAngle: CGFloat = 90 {
@@ -33,15 +34,17 @@ final class CameraModel {
         guard CaptureEngine.isAvailable else { status = .unavailable; return }
         guard await AVCaptureDevice.requestAccess(for: .video) else { status = .denied; return }
         _ = await AVCaptureDevice.requestAccess(for: .audio)
+        guard !Task.isCancelled else { return }
         engine.onPose = { [weak self] pose, size in
             Task { @MainActor in self?.update(pose: pose, size: size) }
         }
         let lenses = await withCheckedContinuation { continuation in
             engine.configure(settings) { continuation.resume(returning: $0) }
         }
+        guard !Task.isCancelled else { return }
         self.lenses = lenses
-        zoom = lenses.wide
-        engine.zoom(to: lenses.wide)
+        zoom = lenses.factor(for: settings.lens)
+        engine.zoom(to: zoom)
         engine.setTorch(settings.torch)
         engine.start()
         startMotion()
@@ -53,9 +56,22 @@ final class CameraModel {
         motion.stopDeviceMotionUpdates()
     }
 
-    func apply(_ settings: CaptureSettings) {
-        engine.configure(settings) { _ in }
-        engine.setTorch(settings.torch)
+    /// Resolution or frame rate changed: the format is set again and the zoom restored.
+    func reconfigure(_ settings: CaptureSettings) {
+        let zoom = zoom
+        engine.configure(settings) { [engine] _ in engine.zoom(to: zoom) }
+    }
+
+    /// While the result covers the camera, the camera and its assistant rest.
+    func pause() {
+        engine.stop()
+        motion.stopDeviceMotionUpdates()
+    }
+
+    func resume() {
+        guard status == .ready else { return }
+        engine.start()
+        startMotion()
     }
 
     func select(zoom factor: CGFloat) {
@@ -68,8 +84,17 @@ final class CameraModel {
         isRecording = true
         recordingStarted = .now
         hint = nil
-        engine.startRecording(to: url, rotationAngle: captureRotationAngle) { url, success in
-            Task { @MainActor in finished(url, success) }
+        recordingFailed = false
+        engine.startRecording(to: url, rotationAngle: captureRotationAngle) { [weak self] url, success in
+            Task { @MainActor in
+                self?.isRecording = false
+                self?.recordingStarted = nil
+                if !success {
+                    try? FileManager.default.removeItem(at: url)
+                    self?.recordingFailed = true
+                }
+                finished(url, success)
+            }
         }
     }
 

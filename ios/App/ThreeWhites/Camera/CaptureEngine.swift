@@ -10,6 +10,20 @@ final class CaptureEngine: NSObject, @unchecked Sendable {
         var ultraWide: CGFloat?
         var wide: CGFloat = 1
         var tele: CGFloat?
+
+        func factor(for lens: CaptureSettings.Lens) -> CGFloat {
+            switch lens {
+            case .ultraWide: ultraWide ?? wide
+            case .wide: wide
+            case .tele: tele ?? wide
+            }
+        }
+
+        func lens(for factor: CGFloat) -> CaptureSettings.Lens {
+            if let ultraWide, abs(factor - ultraWide) < 0.01 { return .ultraWide }
+            if let tele, abs(factor - tele) < 0.01 { return .tele }
+            return .wide
+        }
     }
 
     let session = AVCaptureSession()
@@ -20,6 +34,8 @@ final class CaptureEngine: NSObject, @unchecked Sendable {
     private var device: AVCaptureDevice?
     private var lastAssistantFrame = Date.distantPast
     private var finished: (@Sendable (URL, Bool) -> Void)?
+    /// Whether the screen still wants the camera; checked on the queue so a late start cannot outlive a close.
+    private var wantsRunning = false
 
     var onPose: (@Sendable (PoseFrame?, CGSize) -> Void)?
 
@@ -31,6 +47,7 @@ final class CaptureEngine: NSObject, @unchecked Sendable {
             session.beginConfiguration()
             session.sessionPreset = .inputPriority
             if self.device == nil {
+                configureAudioSession()
                 self.device = device
                 if let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) { session.addInput(input) }
                 if AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,
@@ -49,7 +66,10 @@ final class CaptureEngine: NSObject, @unchecked Sendable {
     }
 
     func start() {
-        queue.async { [self] in if !session.isRunning { session.startRunning() } }
+        queue.async { [self] in
+            wantsRunning = true
+            if !session.isRunning { session.startRunning() }
+        }
     }
 
     /// Keeps assistant frames upright as the phone turns.
@@ -63,7 +83,10 @@ final class CaptureEngine: NSObject, @unchecked Sendable {
     var captureDevice: AVCaptureDevice? { queue.sync { device } }
 
     func stop() {
-        queue.async { [self] in if session.isRunning { session.stopRunning() } }
+        queue.async { [self] in
+            wantsRunning = false
+            if session.isRunning { session.stopRunning() }
+        }
     }
 
     func zoom(to factor: CGFloat) {
@@ -120,6 +143,14 @@ final class CaptureEngine: NSObject, @unchecked Sendable {
         queue.async { [self] in movieOutput.stopRecording() }
     }
 
+    /// Recording sound must not stop the lifter's music.
+    private func configureAudioSession() {
+        session.automaticallyConfiguresApplicationAudioSession = false
+        let audio = AVAudioSession.sharedInstance()
+        try? audio.setCategory(.playAndRecord, mode: .videoRecording, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
+        try? audio.setActive(true)
+    }
+
     /// The triple or dual virtual camera when present, so zoom switches lenses smoothly like the Camera app.
     private static func backCamera() -> AVCaptureDevice? {
         AVCaptureDevice.DiscoverySession(
@@ -141,10 +172,12 @@ final class CaptureEngine: NSObject, @unchecked Sendable {
     private func apply(_ settings: CaptureSettings, to device: AVCaptureDevice) {
         let height: Int32 = settings.resolution == .uhd4K ? 2160 : 1080
         let fps = Double(settings.fps)
-        let format = device.formats.first { format in
+        let width: Int32 = settings.resolution == .uhd4K ? 3840 : 1920
+        let matching = device.formats.filter { format in
             let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
-            return size.height == height && format.videoSupportedFrameRateRanges.contains { $0.maxFrameRate >= fps }
+            return size.width == width && size.height == height && format.videoSupportedFrameRateRanges.contains { $0.maxFrameRate >= fps }
         }
+        let format = matching.first { !$0.isVideoBinned } ?? matching.first
         guard (try? device.lockForConfiguration()) != nil else { return }
         if let format {
             device.activeFormat = format

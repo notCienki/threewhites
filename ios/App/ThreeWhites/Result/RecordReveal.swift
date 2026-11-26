@@ -23,7 +23,7 @@ struct RecordReveal: View {
         .onTapGesture(perform: finished)
         .task {
             withAnimation(.spring(duration: 0.5, bounce: 0.2)) { shown = true }
-            try? await Task.sleep(for: .seconds(2.6))
+            do { try await Task.sleep(for: .seconds(2.6)) } catch { return }
             finished()
         }
         .accessibilityAddTraits(.isModal)

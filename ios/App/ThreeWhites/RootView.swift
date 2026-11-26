@@ -20,14 +20,15 @@ struct RootView: View {
             }
         }
         .tint(Color.tw(.text))
-        .fullScreenCover(isPresented: $model.isCameraOpen) {
-            CameraView()
-        }
         .fullScreenCover(isPresented: $model.isResultOverTabs) {
             SessionFlowView()
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
-            if phase == .active { Task { await model.resumeLeftovers() } }
+            switch phase {
+            case .active: Task { await model.resumeLeftovers() }
+            case .background: model.enterBackground()
+            default: break
+            }
         }
     }
 }

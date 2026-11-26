@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import PhotosUI
 import SwiftUI
+import Photos
 import UIKit
 import SwiftData
 import ThreeWhitesCore
@@ -35,7 +36,8 @@ final class AppModel {
         if inMemory { SampleData.populate(context) }
     }
 
-    /// A new recording: remembered as pending at once, handed to the gallery, then analysed.
+    /// A new recording: remembered as pending at once and analysed from the local file; the gallery copy follows,
+    /// so the first Photos permission prompt cannot interrupt or double the analysis.
     func analyseNewRecording(at url: URL) {
         let context = container.mainContext
         let pending = PendingRecording(createdAt: .now, lift: preferences.lift, mode: preferences.mode,
@@ -45,37 +47,31 @@ final class AppModel {
         try? context.save()
         isResultOpen = true
         Task {
-            pending.video = await recordings.settle(pending.video)
-            try? context.save()
-            await withBackgroundTime { await self.session.start(pending) }
+            await session.start(pending)
+            await settleGalleryCopies()
             changed()
         }
     }
 
-    /// Picks up work left over when the app was closed: unfinished analyses and gallery copies that failed.
+    /// Picks up work left over: gallery copies that failed before and analyses cut short by closing or locking.
     func resumeLeftovers() async {
+        await settleGalleryCopies()
         let context = container.mainContext
-        for set in (drafts() + savedSets()) where Self.isWaitingForGallery(set.video) {
-            set.video = await recordings.settle(set.video)
-        }
-        try? context.save()
         guard session.phase == .idle, (try? context.fetchCount(FetchDescriptor<PendingRecording>())) ?? 0 > 0 else { return }
         isResultOpen = true
-        await withBackgroundTime { await self.session.resumePending() }
+        await session.resumePending()
         if session.phase == .idle, session.failure == nil { isResultOpen = false }
         changed()
     }
 
-    /// Asks iOS for extra time so an analysis survives the screen locking between sets.
-    private func withBackgroundTime(_ work: @escaping @MainActor () async -> Void) async {
-        let task = UIApplication.shared.beginBackgroundTask(withName: "analysis")
-        await work()
-        if task != .invalid { UIApplication.shared.endBackgroundTask(task) }
+    /// Locking the phone stops an analysis (Vision is unreliable in the background); it starts again on return.
+    func enterBackground() {
+        if case .analyzing = session.phase { session.cancel() }
     }
 
-    private static func isWaitingForGallery(_ reference: VideoReference) -> Bool {
-        if case .galleryPendingLocal = reference { return true }
-        return false
+    private func settleGalleryCopies() async {
+        let recordings = recordings
+        await history.settleGalleryCopies { await recordings.settle($0) }
     }
 
     /// A video chosen from Photos: referenced in the library when possible, otherwise copied in.
@@ -88,11 +84,18 @@ final class AppModel {
         } else {
             return
         }
-        let pending = PendingRecording(createdAt: .now, lift: preferences.lift, mode: preferences.mode, video: reference,
+        let pending = PendingRecording(createdAt: await creationDate(of: reference) ?? .now, lift: preferences.lift,
+                                       mode: preferences.mode, video: reference,
                                        plateDiameterMeters: preferences.capture.plateDiameterMeters)
         isResultOpen = true
-        await withBackgroundTime { await self.session.start(pending) }
+        await session.start(pending)
         changed()
+    }
+
+    /// When an imported video was filmed, so its sets and records land on the right day.
+    private func creationDate(of reference: VideoReference) async -> Date? {
+        guard case .gallery(let id) = reference else { return nil }
+        return PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject?.creationDate
     }
 
     #if DEBUG
