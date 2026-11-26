@@ -90,4 +90,46 @@ import Testing
         let (signal, rep) = benchWithDrift(0)
         #expect(RepMetrics.measure(rep, in: signal, lift: .bench).horizontalDriftMeters < 0.005)
     }
+
+    /// Bench reps whose bar moves sideways in proportion to how high it is in the press, by `drifts` metres at the top.
+    private func benchSet(drifts: [Double]) -> (BarSignal, [RepPhases]) {
+        var p = HeightProfile()
+        p.hold(1)
+        p.move(to: 0.15, in: 0.5)
+        p.hold(1)
+        var pressRanges: [(Range<Int>, Double)] = []
+        for drift in drifts {
+            p.glide(to: -0.26, in: 0.8)
+            p.hold(0.5)
+            let start = p.heights.count
+            p.move(to: 0.15, in: 1.0)
+            pressRanges.append((start..<p.heights.count, drift))
+            p.hold(0.8)
+        }
+        p.move(to: 0, in: 0.5)
+        p.hold(1)
+        let xs = p.heights.indices.map { index -> Double in
+            guard let (_, drift) = pressRanges.first(where: { $0.0.contains(index) || $0.0.upperBound == index }) else { return 100 }
+            let fraction = (p.heights[index] + 0.26) / 0.41
+            return 100 + drift / syntheticMetersPerPixel * min(1, max(0, fraction))
+        }
+        let signal = TrajectoryCleaner.signal(from: trajectory(fps: 60, ys: p.heights.map { 500 - $0 / syntheticMetersPerPixel }, xs: xs))
+        return (signal, RepSegmenter.reps(in: signal, lift: .bench))
+    }
+
+    @Test func identicalRepsHaveNoSpread() {
+        let (signal, reps) = benchSet(drifts: [0.03, 0.03])
+        #expect(reps.count == 2)
+        #expect(RepMetrics.pathSpread(reps, in: signal, lift: .bench) < 0.003)
+    }
+
+    @Test func repsThatDriftDifferentlySpread() {
+        let (signal, reps) = benchSet(drifts: [0, 0.06])
+        #expect(abs(RepMetrics.pathSpread(reps, in: signal, lift: .bench) - 0.0165) < 0.004)
+    }
+
+    @Test func singleRepHasNoSpread() {
+        let (signal, reps) = benchSet(drifts: [0.05])
+        #expect(RepMetrics.pathSpread(reps, in: signal, lift: .bench) == 0)
+    }
 }

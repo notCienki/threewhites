@@ -59,6 +59,38 @@ public struct RepMetrics: Equatable, Codable, Sendable {
         )
     }
 
+    static let pathSpreadLevels = 10
+
+    /// Sideways bar position at ten equal heights of each rep's press, compared with the reps' average path.
+    public static func pathSpread(_ reps: [RepPhases], in s: BarSignal, lift: Lift) -> Double {
+        guard reps.count > 1 else { return 0 }
+        let paths = reps.compactMap { pressPath($0, in: s, lift: lift) }
+        guard paths.count > 1 else { return 0 }
+        var total = 0.0
+        for level in 0..<pathSpreadLevels {
+            let values = paths.map { $0[level] }
+            let mean = values.reduce(0, +) / Double(values.count)
+            total += values.map { abs($0 - mean) }.reduce(0, +)
+        }
+        return total / Double(pathSpreadLevels * paths.count)
+    }
+
+    /// The bar's sideways offset from the bottom at each tenth of the press height; nil if part of it is missing.
+    private static func pressPath(_ rep: RepPhases, in s: BarSignal, lift: Lift) -> [Double]? {
+        let bottom = lift == .deadlift ? rep.start : rep.turn
+        let top = PoseCriteria.lockoutFrame(rep, in: s)
+        guard let originX = s.horizontal[bottom], let low = s.height[bottom], let high = s.height[top], high > low else { return nil }
+        let press = (lift == .deadlift ? rep.start : rep.pauseEnd)...top
+        var path: [Double] = []
+        for level in 1...pathSpreadLevels {
+            let target = low + (high - low) * Double(level) / Double(pathSpreadLevels)
+            let index = press.first { (s.height[$0] ?? -.infinity) >= target - 1e-9 } ?? top
+            guard let x = s.horizontal[index] else { return nil }
+            path.append(x - originX)
+        }
+        return path
+    }
+
     /// Measured from the bar's position at the bottom (deadlift: on the floor) until it tops out.
     private static func horizontalDrift(_ s: BarSignal, rep: RepPhases, lift: Lift) -> Double {
         guard let origin = s.horizontal[lift == .deadlift ? rep.start : rep.turn] else { return 0 }
@@ -93,9 +125,12 @@ public struct RepMetrics: Equatable, Codable, Sendable {
 public struct SetMetrics: Equatable, Codable, Sendable {
     public let reps: [RepMetrics]
     public let velocityLossPercent: Double
+    /// How far the reps' bar paths are from their average path (mean sideways distance).
+    public let pathSpreadMeters: Double
 
-    public init(reps: [RepMetrics]) {
+    public init(reps: [RepMetrics], pathSpreadMeters: Double = 0) {
         self.reps = reps
+        self.pathSpreadMeters = pathSpreadMeters
         let best = reps.map(\.meanVelocity).max() ?? 0
         let last = reps.last?.meanVelocity ?? 0
         velocityLossPercent = reps.count > 1 && best > 0 ? (best - last) / best * 100 : 0

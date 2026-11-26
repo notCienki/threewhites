@@ -181,7 +181,9 @@ public actor LiftAnalyzer {
                                 : nil)
             }
             let first = group.first?.start ?? 0, last = group.last?.end ?? 0
-            return SetAnalysis(reps: analyses, metrics: SetMetrics(reps: analyses.map(\.metrics)),
+            return SetAnalysis(reps: analyses,
+                               metrics: SetMetrics(reps: analyses.map(\.metrics),
+                                                   pathSpreadMeters: RepMetrics.pathSpread(group, in: signal, lift: options.lift)),
                                timeRange: Double(first) / signal.fps...Double(last) / signal.fps,
                                barPath: Self.barPath(trajectory, frames: first...last, frameSize: frameSize))
         }
