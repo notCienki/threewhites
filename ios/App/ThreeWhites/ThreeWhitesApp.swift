@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import ThreeWhitesCore
 import ThreeWhitesDesign
 
 @main
@@ -17,7 +18,7 @@ struct ThreeWhitesApp: App {
                     if options.sampleDraft { model.open(SampleData.draft(model.container.mainContext)) }
                 }
                 .modelContainer(model.container)
-                .preferredColorScheme(LaunchOptions().colorScheme)
+                .preferredColorScheme(LaunchOptions().colorScheme ?? model.preferences.appearance.colorScheme)
         }
     }
 }
@@ -46,6 +47,16 @@ struct LaunchOptions {
         case "dark": .dark
         case "light": .light
         default: nil
+        }
+    }
+}
+
+extension Appearance {
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
         }
     }
 }

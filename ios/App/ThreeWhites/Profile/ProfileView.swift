@@ -7,6 +7,7 @@ struct ProfileView: View {
     @Environment(AppModel.self) private var app
     @State private var lift: Lift = .bench
     @State private var data = ProfileData()
+    @State private var isShowingSettings = ProfileView.opensSettingsAtLaunch
 
     var body: some View {
         NavigationStack {
@@ -33,14 +34,24 @@ struct ProfileView: View {
             }
             .background(Color.tw(.background))
             .navigationTitle("Profil")
+            .navigationDestination(isPresented: $isShowingSettings) { SettingsView() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { SettingsView() } label: { Image(systemName: "gearshape") }
+                    Button { isShowingSettings = true } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel("Ustawienia")
                 }
             }
         }
         .task(id: TaskKey(revision: app.revision, lift: lift)) { data = ProfileData(app: app, lift: lift) }
+    }
+
+    /// Debug builds only: `-openSettings YES` for screenshots.
+    private static var opensSettingsAtLaunch: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "openSettings")
+        #else
+        false
+        #endif
     }
 
     private struct TaskKey: Equatable {
