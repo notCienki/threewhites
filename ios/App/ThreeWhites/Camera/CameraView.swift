@@ -1,0 +1,352 @@
+import SwiftUI
+import ThreeWhitesCore
+import ThreeWhitesDesign
+import ThreeWhitesKit
+
+struct CameraView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @State private var camera = CameraModel()
+    @State private var focus: FocusMark?
+
+    var body: some View {
+        @Bindable var app = app
+        ZStack {
+            Color.black.ignoresSafeArea()
+            switch camera.status {
+            case .ready, .starting:
+                CameraPreview(model: camera) { devicePoint, viewPoint, lock in
+                    camera.engine.focus(at: devicePoint, lock: lock)
+                    withAnimation(.spring(duration: 0.3)) { focus = FocusMark(point: viewPoint, locked: lock) }
+                }
+                .ignoresSafeArea()
+                .opacity(camera.status == .ready ? 1 : 0)
+                .animation(.easeOut(duration: 0.25), value: camera.status)
+                if let focus, !camera.isRecording {
+                    FocusBox(mark: focus) { camera.engine.setExposureBias($0) }
+                }
+                controls
+            case .unavailable:
+                CameraMessage(text: "Kamera niedostępna na tym urządzeniu", close: { dismiss() })
+            case .denied:
+                CameraMessage(text: "ThreeWhites nie ma dostępu do kamery. Włącz go w Ustawieniach.", close: { dismiss() },
+                              settings: true)
+            }
+        }
+        .preferredColorScheme(.dark)
+        .statusBarHidden()
+        .persistentSystemOverlays(.hidden)
+        .task { await camera.start(app.preferences.capture) }
+        .onDisappear { camera.stop() }
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onChange(of: app.preferences.capture) { _, settings in camera.apply(settings) }
+        .fullScreenCover(isPresented: $app.isResultOpen) {
+            SessionFlowPlaceholder()
+        }
+    }
+
+    private var controls: some View {
+        VStack(spacing: 10) {
+            if camera.isRecording {
+                RecordingTimer(started: camera.recordingStarted)
+            } else {
+                CaptureCapsule(rotation: camera.iconRotation)
+                LiftPill()
+                if let hint = camera.hint { HintPill(hint: hint).transition(.opacity.combined(with: .scale(scale: 0.95))) }
+            }
+            Spacer()
+            if !camera.isRecording {
+                LensPicker(lenses: camera.lenses, zoom: camera.zoom, rotation: camera.iconRotation) { camera.select(zoom: $0) }
+            }
+            HStack {
+                RoundButton(systemImage: "xmark", label: "Zamknij", rotation: camera.iconRotation) { dismiss() }
+                    .opacity(camera.isRecording ? 0 : 1)
+                Spacer()
+                ShutterButton(isRecording: camera.isRecording, toggle: toggleRecording)
+                Spacer()
+                LastSetThumbnail(rotation: camera.iconRotation)
+                    .opacity(camera.isRecording ? 0 : 1)
+            }
+            .padding(.horizontal, 32)
+        }
+        .padding(.top, 8)
+        .padding(.bottom, 24)
+        .animation(.spring(duration: 0.35, bounce: 0.15), value: camera.isRecording)
+        .animation(.spring(duration: 0.35), value: camera.hint)
+    }
+
+    private func toggleRecording() {
+        if camera.isRecording {
+            camera.stopRecording()
+        } else {
+            focus = nil
+            camera.startRecording(to: app.recordings.newRecordingURL()) { url, success in
+                guard success else { return }
+                app.analyseNewRecording(at: url)
+            }
+        }
+    }
+}
+
+struct FocusMark: Equatable {
+    let point: CGPoint
+    let locked: Bool
+}
+
+/// The yellow focus square; dragging up or down beside it changes the exposure.
+private struct FocusBox: View {
+    let mark: FocusMark
+    let setBias: (Float) -> Void
+    @State private var bias: Float = 0
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 3).stroke(Color.yellow, lineWidth: 1.5).frame(width: 72, height: 72)
+            Image(systemName: "sun.max.fill").font(.caption).foregroundStyle(.yellow).offset(x: 80, y: 28 - CGFloat(bias) * 20)
+            if mark.locked {
+                Text("BLOKADA AE/AF").font(.caption2.bold()).foregroundStyle(.black)
+                    .padding(.horizontal, 6).padding(.vertical, 2).background(.yellow, in: Capsule()).offset(y: -26)
+            }
+        }
+        .position(mark.point)
+        .gesture(DragGesture().onChanged { value in
+            bias = Float(max(-2, min(2, -value.translation.height / 60)))
+            setBias(bias)
+        })
+        .allowsHitTesting(true)
+    }
+}
+
+private struct CaptureCapsule: View {
+    @Environment(AppModel.self) private var app
+    let rotation: Double
+
+    var body: some View {
+        @Bindable var preferences = app.preferences
+        HStack(spacing: 0) {
+            Button {
+                preferences.capture.torch.toggle()
+            } label: {
+                Image(systemName: preferences.capture.torch ? "flashlight.on.fill" : "flashlight.off.fill")
+                    .rotationEffect(.degrees(rotation))
+                    .frame(width: 44, height: 36)
+            }
+            .accessibilityLabel(preferences.capture.torch ? "Wyłącz latarkę" : "Włącz latarkę")
+            divider
+            Menu {
+                Picker("Rozdzielczość", selection: $preferences.capture.resolution) {
+                    Text("1080p").tag(CaptureSettings.Resolution.hd1080)
+                    Text("4K").tag(CaptureSettings.Resolution.uhd4K)
+                }
+                Picker("Klatki na sekundę", selection: $preferences.capture.fps) {
+                    Text("60 kl./s").tag(60)
+                    Text("30 kl./s").tag(30)
+                }
+            } label: {
+                Text("\(preferences.capture.resolution == .uhd4K ? "4K" : "1080p") · \(preferences.capture.fps)")
+                    .font(.footnote.weight(.semibold).monospacedDigit())
+                    .rotationEffect(.degrees(rotation))
+                    .padding(.horizontal, 12).frame(height: 36)
+            }
+            divider
+            Menu {
+                Picker("Talerz", selection: $preferences.capture.plateDiameterCm) {
+                    ForEach([45.0, 40, 35, 30, 25], id: \.self) { Text("\(Int($0)) cm").tag($0) }
+                }
+            } label: {
+                Text("⌀ \(Int(preferences.capture.plateDiameterCm)) cm")
+                    .font(.footnote.weight(.semibold).monospacedDigit())
+                    .rotationEffect(.degrees(rotation))
+                    .padding(.horizontal, 12).frame(height: 36)
+            }
+        }
+        .foregroundStyle(.white)
+        .glassEffect(.regular, in: .capsule)
+    }
+
+    private var divider: some View {
+        Rectangle().fill(.white.opacity(0.18)).frame(width: 1, height: 16)
+    }
+}
+
+private struct LiftPill: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        @Bindable var preferences = app.preferences
+        Menu {
+            Picker("Bój", selection: $preferences.lift) {
+                ForEach(Lift.allCases, id: \.self) { Text($0.displayName).tag($0) }
+            }
+            Picker("Tryb", selection: $preferences.mode) {
+                Text("Trening").tag(AnalysisMode.training)
+                Text("Zasady IPF").tag(AnalysisMode.ipf)
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(preferences.lift.displayName)
+                Text("·").foregroundStyle(.white.opacity(0.5))
+                Text(preferences.mode.title)
+                Image(systemName: "chevron.down").font(.caption2.weight(.bold))
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14).frame(height: 34)
+            .glassEffect(.regular, in: .capsule)
+        }
+    }
+}
+
+private struct HintPill: View {
+    let hint: SetupHint
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: hint == .ready ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                .foregroundStyle(hint == .ready ? Color.tw(.plateGreen) : Color.tw(.zoneHeavy))
+            Text(hint.text).font(.footnote.weight(.medium)).foregroundStyle(.white)
+        }
+        .padding(.horizontal, 14).frame(minHeight: 34)
+        .glassEffect(.regular, in: .capsule)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct RecordingTimer: View {
+    let started: Date?
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let seconds = max(0, Int(context.date.timeIntervalSince(started ?? context.date)))
+            Text(String(format: "%02d:%02d", seconds / 60, seconds % 60))
+                .font(.body.weight(.semibold).monospacedDigit())
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12).padding(.vertical, 4)
+                .background(Color.tw(.zoneNearFailure), in: RoundedRectangle(cornerRadius: 8))
+        }
+        .accessibilityLabel("Nagrywanie")
+    }
+}
+
+private struct LensPicker: View {
+    let lenses: CaptureEngine.Lenses
+    let zoom: CGFloat
+    let rotation: Double
+    let select: (CGFloat) -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let ultraWide = lenses.ultraWide { lens(".5", ultraWide) }
+            lens("1×", lenses.wide)
+            if let tele = lenses.tele { lens("2", tele) }
+        }
+        .padding(4)
+        .glassEffect(.regular, in: .capsule)
+    }
+
+    private func lens(_ title: String, _ factor: CGFloat) -> some View {
+        Button { select(factor) } label: {
+            Text(title)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(abs(zoom - factor) < 0.01 ? Color.yellow : .white)
+                .rotationEffect(.degrees(rotation))
+                .frame(width: 36, height: 36)
+                .background(.white.opacity(abs(zoom - factor) < 0.01 ? 0.18 : 0.06), in: Circle())
+        }
+        .accessibilityLabel("Obiektyw \(title)")
+    }
+}
+
+private struct ShutterButton: View {
+    let isRecording: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        Button(action: toggle) {
+            ZStack {
+                Circle().stroke(.white, lineWidth: 4).frame(width: 78, height: 78)
+                RoundedRectangle(cornerRadius: isRecording ? 8 : 31, style: .continuous)
+                    .fill(Color.tw(.zoneNearFailure))
+                    .frame(width: isRecording ? 30 : 62, height: isRecording ? 30 : 62)
+            }
+        }
+        .buttonStyle(PressableStyle())
+        .sensoryFeedback(.impact(weight: .medium), trigger: isRecording)
+        .accessibilityLabel(isRecording ? "Zatrzymaj nagrywanie" : "Nagraj serię")
+    }
+}
+
+private struct RoundButton: View {
+    let systemImage: String
+    let label: LocalizedStringKey
+    let rotation: Double
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.white)
+                .rotationEffect(.degrees(rotation))
+                .frame(width: 48, height: 48)
+                .glassEffect(.regular, in: .circle)
+        }
+        .accessibilityLabel(label)
+    }
+}
+
+/// Opens the newest set's result.
+private struct LastSetThumbnail: View {
+    @Environment(AppModel.self) private var app
+    let rotation: Double
+
+    var body: some View {
+        let latest = (app.drafts() + app.savedSets()).max { $0.date < $1.date }
+        Button {
+            if let latest { app.open([latest]) }
+        } label: {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(.white.opacity(0.12))
+                .overlay {
+                    if let latest {
+                        Text(latest.lift.displayName.prefix(1)).font(.headline).foregroundStyle(.white)
+                    }
+                }
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(.white.opacity(0.4), lineWidth: 1.5))
+                .rotationEffect(.degrees(rotation))
+                .frame(width: 48, height: 48)
+        }
+        .disabled(latest == nil)
+        .accessibilityLabel("Ostatnia seria")
+    }
+}
+
+private struct CameraMessage: View {
+    let text: LocalizedStringKey
+    let close: () -> Void
+    var settings = false
+
+    var body: some View {
+        VStack(spacing: 20) {
+            LightsView(mode: .idle, size: 14)
+            Text(text).multilineTextAlignment(.center).foregroundStyle(.white).padding(.horizontal, 40)
+            if settings, let url = URL(string: UIApplication.openSettingsURLString) {
+                Link("Otwórz Ustawienia", destination: url).buttonStyle(.glassProminent)
+            }
+            Button("Zamknij", action: close).foregroundStyle(.white.opacity(0.7))
+        }
+    }
+}
+
+/// Stands in for the analysis and result screens until they exist.
+private struct SessionFlowPlaceholder: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text(String(describing: app.session.phase)).font(.caption).padding()
+            Button("Zamknij") { app.isResultOpen = false }
+        }
+    }
+}

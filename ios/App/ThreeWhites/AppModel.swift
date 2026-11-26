@@ -32,6 +32,28 @@ final class AppModel {
         if inMemory { SampleData.populate(context) }
     }
 
+    /// A new recording: remembered as pending at once, handed to the gallery, then analysed.
+    func analyseNewRecording(at url: URL) {
+        let context = container.mainContext
+        let pending = PendingRecording(createdAt: .now, lift: preferences.lift, mode: preferences.mode,
+                                       video: .galleryPendingLocal(fileName: url.lastPathComponent),
+                                       plateDiameterMeters: preferences.capture.plateDiameterMeters)
+        context.insert(pending)
+        try? context.save()
+        isResultOpen = true
+        Task {
+            pending.video = await recordings.settle(pending.video)
+            try? context.save()
+            await session.start(pending)
+            changed()
+        }
+    }
+
+    func open(_ sets: [LiftSet]) {
+        session.review(sets)
+        isResultOpen = true
+    }
+
     func changed() {
         revision += 1
     }

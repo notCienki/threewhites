@@ -16,7 +16,7 @@ struct RootView: View {
         }
         .tint(Color.tw(.text))
         .fullScreenCover(isPresented: $model.isCameraOpen) {
-            CameraPlaceholder()
+            CameraView()
         }
     }
 }
@@ -26,13 +26,5 @@ private struct HistoryPlaceholder: View {
         NavigationStack {
             Color.tw(.background).ignoresSafeArea().navigationTitle("Historia")
         }
-    }
-}
-
-private struct CameraPlaceholder: View {
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        Button("Zamknij") { dismiss() }
     }
 }

@@ -33,8 +33,7 @@ struct TrainingView: View {
     }
 
     private func open(_ sets: [LiftSet]) {
-        model.session.review(sets)
-        model.isResultOpen = true
+        model.open(sets)
     }
 }
 
