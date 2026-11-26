@@ -23,6 +23,8 @@ struct ResultView: View {
     @State private var insights: [String] = []
     @State private var sharedVideo: URL?
     @State private var isRenderingVideo = false
+    @State private var edits = 0
+    @State private var isVideoMissing = false
     /// A set is committed once: the record reveal can end by a tap and by its timer.
     @State private var committed = false
 
@@ -41,24 +43,26 @@ struct ResultView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    TWLabel(count > 1 ? "Seria \(position + 1) z \(count)" : "\(liftSet.lift.displayName) · \(liftSet.mode == .ipf ? "Zasady IPF" : "Trening")")
+                    TWLabel(count > 1 ? "Seria \(position + 1) z \(count)" : "\(liftSet.lift.displayName) · \(liftSet.mode == .ipf ? String(localized: "Zasady IPF") : String(localized: "Trening"))")
                 }
                 ToolbarItem(placement: .topBarLeading) {
                     Button { close() } label: { Image(systemName: "xmark") }
                         .accessibilityLabel(isSaved ? "Zamknij" : "Odrzuć serię")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: shareVideo) {
-                        if isRenderingVideo { ProgressView() } else { Image(systemName: "square.and.arrow.up") }
+                    Menu {
+                        Button("Udostępnij film z torem gryfu", systemImage: "square.and.arrow.up", action: shareVideo)
+                            .disabled(isRenderingVideo)
+                        if isSaved || count == 1 {
+                            Button("Popraw talerz", systemImage: "scope") { Task { await repick() } }
+                        }
+                        if isSaved {
+                            Button("Usuń serię", systemImage: "trash", role: .destructive) { delete() }
+                        }
+                    } label: {
+                        if isRenderingVideo { ProgressView() } else { Image(systemName: "ellipsis") }
                     }
-                    .disabled(isRenderingVideo)
-                    .accessibilityLabel("Udostępnij film z torem gryfu")
-                }
-                if isSaved {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(role: .destructive) { delete() } label: { Image(systemName: "trash") }
-                            .accessibilityLabel("Usuń serię")
-                    }
+                    .accessibilityLabel("Więcej")
                 }
             }
             .safeAreaInset(edge: .bottom) { saveBar }
@@ -82,6 +86,11 @@ struct ResultView: View {
                     .tint(Color.tw(.text))
             }
         }
+        .alert("Nie mogę otworzyć nagrania", isPresented: $isVideoMissing) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Film tej serii został usunięty z galerii albo przeniesiony.")
+        }
         .confirmationDialog("Odrzucić serię?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
             Button("Odrzuć", role: .destructive) { try? app.session.skipCurrent(); app.changed() }
         } message: {
@@ -95,6 +104,7 @@ struct ResultView: View {
 
     @ViewBuilder
     private func content(_ analysis: StoredSetAnalysis, summary: SetSummary) -> some View {
+        let _ = edits
         VStack(spacing: 18) {
             VStack(spacing: 10) {
                 LightsView(mode: summary.lights, size: 30, playsHaptics: !isSaved)
@@ -114,7 +124,9 @@ struct ResultView: View {
                 VStack(spacing: 0) {
                     ForEach(summary.repLines, id: \.number) { line in
                         if line.number > 1 { Divider().overlay(Color.tw(.line)) }
-                        RepRow(line: line) { selectedRep = line.number - 1 }
+                        RepRow(line: line, canRemove: summary.repLines.count > 1,
+                               open: { selectedRep = line.number - 1 },
+                               remove: { removeRep(at: line.number - 1) })
                     }
                 }
             }
@@ -215,6 +227,23 @@ struct ResultView: View {
         }
     }
 
+    /// The engine took something for a rep that was not one: drop it and work the set out again.
+    private func removeRep(at index: Int) {
+        guard (try? app.history.removeRep(at: index, from: liftSet)) != nil else { return }
+        withAnimation(.snappy) {
+            reps = liftSet.reps
+            edits += 1
+        }
+        insights = TechniqueInsights.sentences(for: liftSet, history: app.savedSets())
+        app.changed()
+    }
+
+    /// The bar was followed wrongly: point at the plate again and analyse the recording anew.
+    private func repick() async {
+        await app.session.repick(liftSet)
+        if app.session.failure == .videoUnavailable { isVideoMissing = true }
+    }
+
     private func prefill() {
         reps = liftSet.reps
         rpe = liftSet.rpe
@@ -276,7 +305,9 @@ extension Int: @retroactive Identifiable {
 
 private struct RepRow: View {
     let line: RepLine
+    let canRemove: Bool
     let open: () -> Void
+    let remove: () -> Void
 
     var body: some View {
         Button(action: open) {
@@ -296,6 +327,14 @@ private struct RepRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            if canRemove {
+                Button("Usuń powtórzenie", systemImage: "minus.circle", role: .destructive, action: remove)
+            }
+        }
         .accessibilityHint("Szczegóły powtórzenia")
+        .accessibilityActions {
+            if canRemove { Button("Usuń powtórzenie", action: remove) }
+        }
     }
 }

@@ -323,6 +323,16 @@
         }
       }
     },
+    "Cały talerz i cała sylwetka w kadrze." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The whole plate and the whole lifter in frame."
+          }
+        }
+      }
+    },
     "Ciemny" : {
       "localizations" : {
         "en" : {
@@ -339,6 +349,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Weight"
+          }
+        }
+      }
+    },
+    "Cofnij" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo"
           }
         }
       }
@@ -389,6 +409,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Today"
+          }
+        }
+      }
+    },
+    "Ekspozycja" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exposure"
+          }
+        }
+      }
+    },
+    "Film tej serii został usunięty z galerii albo przeniesiony." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This set's video was deleted from Photos or moved."
           }
         }
       }
@@ -459,6 +499,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "About"
+          }
+        }
+      }
+    },
+    "Jak nagrywać" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How to film"
           }
         }
       }
@@ -703,6 +753,16 @@
         }
       }
     },
+    "Nie mogę otworzyć nagrania" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't open the recording"
+          }
+        }
+      }
+    },
     "Nie znalazłem powtórzeń" : {
       "localizations" : {
         "en" : {
@@ -729,6 +789,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unsaved set"
+          }
+        }
+      }
+    },
+    "Notatka" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note"
+          }
+        }
+      }
+    },
+    "Notatka (opcjonalnie)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note (optional)"
           }
         }
       }
@@ -809,6 +889,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Discard this set?"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
           }
         }
       }
@@ -903,12 +993,32 @@
         }
       }
     },
+    "Pomoc" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help"
+          }
+        }
+      }
+    },
     "Popraw okrąg dwoma palcami, jeśli trzeba" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Adjust the circle with two fingers if needed"
+          }
+        }
+      }
+    },
+    "Popraw talerz" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correct the plate"
           }
         }
       }
@@ -1035,6 +1145,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Path spread"
+          }
+        }
+      }
+    },
+    "Rozumiem" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got it"
+          }
+        }
+      }
+    },
+    "RPE" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPE"
+          }
+        }
+      }
+    },
+    "RPE %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPE %@"
           }
         }
       }
@@ -1205,6 +1345,16 @@
         }
       }
     },
+    "Telefon nieruchomo: statyw albo oparcie." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep the phone still: a tripod or something to lean it on."
+          }
+        }
+      }
+    },
     "ThreeWhites działa w całości na Twoim telefonie. Aplikacja nie ma kont, nie łączy się z internetem i nie wysyła nigdzie nagrań ani wyników." : {
       "localizations" : {
         "en" : {
@@ -1275,6 +1425,16 @@
         }
       }
     },
+    "Udostępnij film z torem gryfu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share video with the bar path"
+          }
+        }
+      }
+    },
     "Uprawnienia" : {
       "localizations" : {
         "en" : {
@@ -1315,6 +1475,16 @@
         }
       }
     },
+    "Usuń powtórzenie" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove rep"
+          }
+        }
+      }
+    },
     "Usuń serię" : {
       "localizations" : {
         "en" : {
@@ -1326,11 +1496,22 @@
       }
     },
     "Usunąć serię z historii?" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete this set from history?"
+          }
+        }
+      }
+    },
+    "Usunięto serię" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set deleted"
           }
         }
       }
@@ -1371,6 +1552,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Version"
+          }
+        }
+      }
+    },
+    "Więcej" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More"
           }
         }
       }
@@ -1481,6 +1672,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elbow lockout"
+          }
+        }
+      }
+    },
+    "Z boku, mniej więcej na wysokości gryfu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the side, roughly at bar height."
           }
         }
       }
