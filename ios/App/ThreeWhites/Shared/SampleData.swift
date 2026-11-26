@@ -15,6 +15,19 @@ enum SampleData {
         try? context.save()
     }
 
+    /// Two unsaved bench sets from one recording, to try the save flow.
+    @MainActor
+    static func draft(_ context: ModelContext) -> [LiftSet] {
+        let sets = [([0.48, 0.42, 0.31], [VerdictColor.white, .white, .red]), ([0.36, 0.3], [VerdictColor.white, .white])]
+            .enumerated().map { index, data in
+                LiftSet(date: .now, lift: .bench, mode: .ipf, video: .local(fileName: "sample.mov"),
+                        analysis: stored(velocities: data.0, verdicts: data.1), setIndex: index, setCount: 2)
+            }
+        sets.forEach(context.insert)
+        try? context.save()
+        return sets
+    }
+
     private static func add(_ context: ModelContext, lift: Lift, mode: AnalysisMode, date: Date, weight: Double,
                             velocities: [Double], verdicts: [VerdictColor]? = nil) {
         let set = LiftSet(date: date, lift: lift, mode: mode, video: .local(fileName: "sample.mov"),

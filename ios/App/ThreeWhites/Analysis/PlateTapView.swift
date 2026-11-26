@@ -62,6 +62,7 @@ struct PlateTapView: View {
                     .buttonStyle(.glass)
                 Button("Analizuj", action: confirm)
                     .buttonStyle(.glassProminent)
+                .tint(Color.tw(.text))
                     .disabled(center == nil || isFitting)
             }
             .frame(minHeight: 50)
@@ -129,6 +130,7 @@ struct NoRepsView: View {
             Spacer()
             Button("Stuknij w talerz") { Task { await app.session.requestTap() } }
                 .buttonStyle(.glassProminent)
+                .tint(Color.tw(.text))
             Button("Odrzuć") { try? app.session.discardRecording() }
                 .foregroundStyle(Color.tw(.textSecondary))
                 .frame(minHeight: 44)
@@ -140,20 +142,5 @@ struct NoRepsView: View {
         notes.contains(.seedLost)
             ? String(localized: "Talerz zgubił się zaraz po starcie. Wskaż go palcem.")
             : String(localized: "Najlepiej nagrywać z boku, z całym talerzem w kadrze. Możesz też wskazać talerz palcem.")
-    }
-}
-
-/// Temporary until the result screen lands.
-struct ResultView: View {
-    @Environment(AppModel.self) private var app
-    let set: LiftSet
-    let position: Int
-    let count: Int
-
-    var body: some View {
-        VStack(spacing: 16) {
-            Text("Seria \(position + 1) z \(count)")
-            Button("Zapisz") { try? app.session.save(weightKg: 100, reps: set.reps) }
-        }
     }
 }

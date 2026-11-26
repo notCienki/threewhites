@@ -333,6 +333,7 @@ private struct CameraMessage: View {
             Text(text).multilineTextAlignment(.center).foregroundStyle(.white).padding(.horizontal, 40)
             if settings, let url = URL(string: UIApplication.openSettingsURLString) {
                 Link("Otwórz Ustawienia", destination: url).buttonStyle(.glassProminent)
+                .tint(Color.tw(.text))
             }
             Button("Zamknij", action: close).foregroundStyle(.white.opacity(0.7))
         }

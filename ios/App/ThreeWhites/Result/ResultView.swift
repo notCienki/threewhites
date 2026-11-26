@@ -1,0 +1,243 @@
+import SwiftUI
+import ThreeWhitesCore
+import ThreeWhitesDesign
+import ThreeWhitesKit
+
+/// The set's result: lights, speed, the recording with the bar path, every rep, then weight and save.
+struct ResultView: View {
+    @Environment(AppModel.self) private var app
+    let liftSet: LiftSet
+    let position: Int
+    let count: Int
+
+    @State private var weight: Double?
+    @State private var reps = 0
+    @State private var isEditingWeight = false
+    @State private var selectedRep: Int?
+    @State private var isConfirmingDiscard = false
+    @State private var isConfirmingDelete = false
+    @State private var revealedPlate: RecordPlate?
+
+    private var isSaved: Bool { liftSet.status == .saved }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                if let analysis = liftSet.analysis {
+                    content(analysis, summary: SetSummary(analysis.set, mode: liftSet.mode))
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 24)
+                }
+            }
+            .background(Color.tw(.background))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    TWLabel(count > 1 ? "Seria \(position + 1) z \(count)" : "\(liftSet.lift.displayName) · \(liftSet.mode == .ipf ? "Zasady IPF" : "Trening")")
+                }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { close() } label: { Image(systemName: "xmark") }
+                        .accessibilityLabel(isSaved ? "Zamknij" : "Odrzuć serię")
+                }
+                if isSaved {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(role: .destructive) { isConfirmingDelete = true } label: { Image(systemName: "trash") }
+                            .accessibilityLabel("Usuń serię")
+                    }
+                }
+            }
+            .safeAreaInset(edge: .bottom) { saveBar }
+        }
+        .overlay {
+            if let revealedPlate {
+                RecordReveal(plate: revealedPlate) { self.revealedPlate = nil; commit() }
+            }
+        }
+        .sheet(isPresented: $isEditingWeight) {
+            WeightSheet(weight: $weight, reps: $reps, lift: liftSet.lift)
+                .presentationDetents([.height(340)])
+                .tint(Color.tw(.text))
+        }
+        .sheet(item: $selectedRep) { index in
+            if let analysis = liftSet.analysis {
+                RepDetailView(liftSet: liftSet, analysis: analysis, selection: index)
+                    .tint(Color.tw(.text))
+            }
+        }
+        .confirmationDialog("Odrzucić serię?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
+            Button("Odrzuć", role: .destructive) { try? app.session.skipCurrent(); app.changed() }
+        } message: {
+            Text("Wyniki tej serii nie trafią do historii. Nagranie zostaje w galerii.")
+        }
+        .confirmationDialog("Usunąć serię z historii?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
+            Button("Usuń", role: .destructive) { delete() }
+        } message: {
+            Text("Nagranie w galerii zostaje.")
+        }
+        .onAppear(perform: prefill)
+    }
+
+    @ViewBuilder
+    private func content(_ analysis: StoredSetAnalysis, summary: SetSummary) -> some View {
+        VStack(spacing: 18) {
+            VStack(spacing: 10) {
+                LightsView(mode: summary.lights, size: 30, playsHaptics: !isSaved)
+                    .padding(.top, 8)
+                if let headline = summary.headline {
+                    Text(headline).twText(.body).foregroundStyle(Color.tw(.text))
+                }
+                MetricHero(value: TWFormat.velocity(summary.meanVelocity).replacingOccurrences(of: " m/s", with: ""), unit: "m/s")
+                Text(summary.repLines.count > 1
+                     ? "średnia prędkość serii · spadek \(Int(summary.velocityLossPercent.rounded())) %"
+                     : "średnia prędkość")
+                    .twText(.caption)
+                    .foregroundStyle(Color.tw(.textSecondary))
+            }
+            RecordingCard(liftSet: liftSet, analysis: analysis, focus: nil)
+            TWCard {
+                VStack(spacing: 0) {
+                    ForEach(summary.repLines, id: \.number) { line in
+                        if line.number > 1 { Divider().overlay(Color.tw(.line)) }
+                        RepRow(line: line) { selectedRep = line.number - 1 }
+                    }
+                }
+            }
+            if summary.repLines.count > 1 {
+                RepVelocityChart(velocities: summary.repLines.map(\.meanVelocity))
+            }
+            TWCard {
+                VStack(spacing: 0) {
+                    MetricRow("Zakres ruchu", value: TWFormat.centimeters(median(analysis.set.reps.map(\.metrics.rangeMeters))))
+                    if let sticking = analysis.set.reps.compactMap(\.metrics.stickingPoint).first {
+                        MetricRow("Zacięcie", value: "\(TWFormat.centimeters(sticking.heightAboveTurnMeters)) nad dołem")
+                    }
+                    MetricRow("Ruch gryfu w poziomie",
+                              value: TWFormat.centimeters(analysis.set.reps.map(\.metrics.horizontalDriftMeters).max() ?? 0))
+                }
+            }
+            if !analysis.notes.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(analysis.notes, id: \.self) { note in
+                        Label(note.text, systemImage: "info.circle").twText(.caption).foregroundStyle(Color.tw(.textSecondary))
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private var saveBar: some View {
+        HStack(spacing: 12) {
+            Button { isEditingWeight = true } label: {
+                Group {
+                    if let weight {
+                        Text(TWFormat.set(kg: weight, reps: reps)).twText(.metricValue)
+                    } else {
+                        Text("Wpisz ciężar").font(.headline)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 52)
+            }
+            .buttonStyle(.glass)
+            if isSaved {
+                Button("Gotowe") { save() }
+                    .buttonStyle(.glassProminent)
+                    .foregroundStyle(Color.tw(.background))
+                    .frame(minHeight: 52)
+            } else {
+                Button("Zapisz") { save() }
+                    .buttonStyle(.glassProminent)
+                    .foregroundStyle(Color.tw(.background))
+                    .frame(minHeight: 52)
+                    .disabled(weight == nil)
+            }
+        }
+        .controlSize(.large)
+        .tint(Color.tw(.text))
+        .foregroundStyle(Color.tw(.text))
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+    }
+
+    private func prefill() {
+        reps = liftSet.reps
+        weight = liftSet.weightKg ?? (try? app.history.suggestedWeight(for: liftSet.lift)) ?? nil
+    }
+
+    private func save() {
+        guard let weight else { return }
+        if isSaved {
+            try? app.history.update(liftSet, weightKg: weight, reps: reps)
+            app.changed()
+            close()
+            return
+        }
+        let previous = (liftSet.weightKg, liftSet.reps)
+        liftSet.weightKg = weight
+        liftSet.reps = reps
+        let plate = RecordService.newPlate(saving: liftSet, among: app.savedSets())
+        (liftSet.weightKg, liftSet.reps) = previous
+        if let plate {
+            revealedPlate = plate
+        } else {
+            commit()
+        }
+    }
+
+    private func commit() {
+        guard let weight else { return }
+        try? app.session.save(weightKg: weight, reps: reps)
+        app.changed()
+    }
+
+    private func close() {
+        if isSaved {
+            app.session.reset()
+            app.isResultOpen = false
+        } else {
+            isConfirmingDiscard = true
+        }
+    }
+
+    private func delete() {
+        try? app.history.delete(liftSet)
+        app.session.reset()
+        app.isResultOpen = false
+        app.changed()
+    }
+
+    private func median(_ values: [Double]) -> Double {
+        let sorted = values.sorted()
+        return sorted.isEmpty ? 0 : sorted[sorted.count / 2]
+    }
+}
+
+extension Int: @retroactive Identifiable {
+    public var id: Int { self }
+}
+
+private struct RepRow: View {
+    let line: RepLine
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 10) {
+                Text("\(line.number)").twText(.caption).foregroundStyle(Color.tw(.textSecondary)).frame(width: 18)
+                if !line.lights.isEmpty { MiniLights(mode: .verdict(line.lights)) }
+                if let message = line.message {
+                    Text(message).twText(.caption)
+                        .foregroundStyle(line.isFailure ? Color.tw(.zoneNearFailure) : Color.tw(.textSecondary))
+                        .lineLimit(2)
+                }
+                Spacer(minLength: 8)
+                Text(TWFormat.velocity(line.meanVelocity)).twText(.metricValue)
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.tw(.textSecondary))
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Szczegóły powtórzenia")
+    }
+}
