@@ -16,7 +16,7 @@ public struct PlateCandidate: Equatable, Sendable {
     }
 }
 
-public protocol PlateCandidateFinding {
+public protocol PlateCandidateFinding: Sendable {
     func candidates(in frame: GrayFrame, color: CGImage?) throws -> [PlateCandidate]
 }
 
@@ -43,7 +43,7 @@ public struct ContourCandidateFinder: PlateCandidateFinding {
                 shapes += observation.topLevelContours.flatMap(Self.flattened).compactMap { shape(of: $0, in: frame) }
             }
         }
-        let mask = try color.flatMap(PersonMask.init(image:))
+        let mask = color.flatMap { try? PersonMask(image: $0) }
         let free = shapes.filter {
             (mask?.coverage(center: $0.center, radius: $0.radius, frameWidth: frame.width, frameHeight: frame.height) ?? 0)
                 <= Self.maxPersonCoverage

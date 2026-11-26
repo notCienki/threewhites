@@ -1,5 +1,7 @@
 import Foundation
 import Observation
+import PhotosUI
+import SwiftUI
 import SwiftData
 import ThreeWhitesCore
 import ThreeWhitesDesign
@@ -49,6 +51,47 @@ final class AppModel {
         }
     }
 
+    /// A video chosen from Photos: referenced in the library when possible, otherwise copied in.
+    func importVideo(_ item: PhotosPickerItem) async {
+        let reference: VideoReference
+        if let id = item.itemIdentifier, await recordings.url(for: .gallery(assetID: id)) != nil {
+            reference = .gallery(assetID: id)
+        } else if let movie = try? await item.loadTransferable(type: ImportedMovie.self) {
+            reference = .local(fileName: movie.fileName)
+        } else {
+            return
+        }
+        let pending = PendingRecording(createdAt: .now, lift: preferences.lift, mode: preferences.mode, video: reference,
+                                       plateDiameterMeters: preferences.capture.plateDiameterMeters)
+        isResultOpen = true
+        await session.start(pending)
+        changed()
+    }
+
+    #if DEBUG
+    func analyseCopy(of video: URL) async {
+        let name = UUID().uuidString + ".mov"
+        guard (try? FileManager.default.copyItem(at: video, to: Self.recordingsDirectory().appendingPathComponent(name))) != nil
+        else { return }
+        let pending = PendingRecording(createdAt: .now, lift: preferences.lift, mode: preferences.mode,
+                                       video: .local(fileName: name), plateDiameterMeters: preferences.capture.plateDiameterMeters)
+        isResultOpen = true
+        await session.start(pending)
+        changed()
+    }
+    #endif
+
+    /// The result flow shows over the camera when it is open, otherwise over the tabs.
+    var isResultOverTabs: Bool {
+        get { isResultOpen && !isCameraOpen }
+        set { if !newValue { isResultOpen = false } }
+    }
+
+    var isResultOverCamera: Bool {
+        get { isResultOpen && isCameraOpen }
+        set { if !newValue { isResultOpen = false } }
+    }
+
     func open(_ sets: [LiftSet]) {
         session.review(sets)
         isResultOpen = true
@@ -87,7 +130,7 @@ final class AppModel {
         }
     }
 
-    private static func recordingsDirectory() -> URL {
+    nonisolated static func recordingsDirectory() -> URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let directory = base.appendingPathComponent("Recordings", isDirectory: true)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

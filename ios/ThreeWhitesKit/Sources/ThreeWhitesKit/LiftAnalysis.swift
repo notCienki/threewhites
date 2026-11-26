@@ -117,7 +117,11 @@ public actor LiftAnalyzer {
         queue.asUnownedSerialExecutor()
     }
 
-    public init() {}
+    private let finder: any PlateCandidateFinding
+
+    public init(finder: any PlateCandidateFinding = ContourCandidateFinder()) {
+        self.finder = finder
+    }
 
     public func analyze(_ url: URL, options: AnalysisOptions, seed: PlateSeed? = nil,
                         progress: @Sendable (Double) -> Void) async throws -> AnalysisOutcome {
@@ -162,8 +166,8 @@ public actor LiftAnalyzer {
         let confidence = Self.trackingConfidence(groups, points: trajectory.points) * (calibration.adjusted ? Self.rescaledConfidence : 1)
 
         let poses = options.mode == .ipf
-            ? try await PoseExtractor.poses(reader: reader, frames: Self.poseFrames(reps, lift: options.lift, signal: signal),
-                                            lift: options.lift, nearBar: Self.barPosition(trajectory))
+            ? ((try? await PoseExtractor.poses(reader: reader, frames: Self.poseFrames(reps, lift: options.lift, signal: signal),
+                                               lift: options.lift, nearBar: Self.barPosition(trajectory))) ?? [])
             : []
         try Task.checkCancellation()
         progress(0.95)
@@ -234,11 +238,12 @@ public actor LiftAnalyzer {
         try reader.read(range: 0..<min(reader.info.frameCount, Int(Self.detectionSeconds * reader.info.fps))) { frame in
             if frame.index % step == 0 { sample.append(frame) }
         }
-        let finder = ContourCandidateFinder()
         var candidates: [PlateCandidate] = []
         let stride = max(1, sample.count / Self.detectionImages)
         for frame in Swift.stride(from: 0, to: sample.count, by: stride).map({ sample[$0] }) {
-            candidates += try finder.candidates(in: frame, color: try await reader.color(at: frame.index))
+            // Detection is best effort: a failing Vision request leaves the user to tap the plate.
+            let color = try? await reader.color(at: frame.index)
+            candidates += (try? finder.candidates(in: frame, color: color)) ?? []
         }
         return PlateSelector.select(candidates: candidates, frames: sample)
     }

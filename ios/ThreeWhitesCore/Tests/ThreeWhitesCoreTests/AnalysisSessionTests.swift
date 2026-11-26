@@ -65,6 +65,20 @@ import ThreeWhitesKit
         guard case .results = s.phase else { Issue.record("\(s.phase)"); return }
     }
 
+    @Test func fittedPlateCanBeAdjustedBeforeAnalysing() async throws {
+        let context = try inMemoryContext()
+        let analyzer = FakeAnalyzer([.success(.needsPlateTap(frameIndex: 5, image: tinyImage())), done([sampleSet()])])
+        analyzer.tapSeed = PlateSeed(frameIndex: 5, center: CGPoint(x: 100, y: 200), radius: 70)
+        let s = session(analyzer, context)
+        await s.start(pending())
+        let fitted = try #require(await s.fitPlate(at: CGPoint(x: 100, y: 200), radiusGuess: 65))
+        guard case .needsTap = s.phase else { Issue.record("\(s.phase)"); return }
+        let adjusted = PlateSeed(frameIndex: fitted.frameIndex, center: fitted.center, radius: 80)
+        await s.confirmPlate(adjusted)
+        #expect(analyzer.recordedCalls.last?.seed == adjusted)
+        guard case .results = s.phase else { Issue.record("\(s.phase)"); return }
+    }
+
     @Test func tapThatMissesStaysOnTheTapScreen() async throws {
         let context = try inMemoryContext()
         let analyzer = FakeAnalyzer([.success(.needsPlateTap(frameIndex: 3, image: tinyImage()))])

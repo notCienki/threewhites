@@ -18,6 +18,10 @@ struct RootView: View {
         .fullScreenCover(isPresented: $model.isCameraOpen) {
             CameraView()
         }
+        .fullScreenCover(isPresented: $model.isResultOverTabs) {
+            SessionFlowView()
+        }
+        .task { await model.session.resumePending() }
     }
 }
 

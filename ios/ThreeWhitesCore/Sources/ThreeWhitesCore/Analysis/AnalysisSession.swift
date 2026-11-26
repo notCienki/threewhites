@@ -70,14 +70,27 @@ public final class AnalysisSession {
     /// Fits the plate around the tap and analyses again from it; nil when no plate was found there.
     @discardableResult
     public func tap(at point: CGPoint, radiusGuess: Double) async -> PlateSeed? {
+        guard let seed = await fitPlate(at: point, radiusGuess: radiusGuess) else { return nil }
+        await confirmPlate(seed)
+        return seed
+    }
+
+    /// The plate ring around a tap, to show before analysing; the user may still adjust it.
+    public func fitPlate(at point: CGPoint, radiusGuess: Double) async -> PlateSeed? {
         guard case .needsTap(let frameIndex, _) = phase, let pending = recording,
               let url = await videoURL(pending.video) else { return nil }
         guard let seed = try? await analyzer.seed(forTap: point, radiusGuess: radiusGuess, frameIndex: frameIndex, in: url) else {
             failure = .plateNotFoundAtTap
             return nil
         }
-        await analyse(pending, seed: seed)
+        failure = nil
         return seed
+    }
+
+    /// Analyses again from the plate the user confirmed.
+    public func confirmPlate(_ seed: PlateSeed) async {
+        guard case .needsTap = phase, let pending = recording else { return }
+        await analyse(pending, seed: seed)
     }
 
     /// From „no reps found”: show a frame so the user can point at the plate.

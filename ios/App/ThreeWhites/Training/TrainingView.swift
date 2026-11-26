@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 import ThreeWhitesCore
 import ThreeWhitesDesign
@@ -6,6 +7,8 @@ import ThreeWhitesKit
 struct TrainingView: View {
     @Environment(AppModel.self) private var model
     @Namespace private var transition
+    @State private var isPickingVideo = false
+    @State private var pickedVideo: PhotosPickerItem?
 
     var body: some View {
         NavigationStack {
@@ -14,7 +17,7 @@ struct TrainingView: View {
                     ForEach(model.drafts()) { draft in
                         DraftRow(set: draft) { open([draft]) }
                     }
-                    NewSetCard(onRecord: { model.isCameraOpen = true }, onImport: {})
+                    NewSetCard(onRecord: { model.isCameraOpen = true }, onImport: { isPickingVideo = true })
                         .matchedTransitionSource(id: "camera", in: transition)
                     RecentCard(latest: model.latestByLift(), hasRecord: model.hasRecord) { open([$0]) }
                 }
@@ -23,6 +26,12 @@ struct TrainingView: View {
             }
             .background(Color.tw(.background))
             .navigationTitle("Trening")
+            .photosPicker(isPresented: $isPickingVideo, selection: $pickedVideo, matching: .videos, photoLibrary: .shared())
+            .onChange(of: pickedVideo) { _, item in
+                guard let item else { return }
+                pickedVideo = nil
+                Task { await model.importVideo(item) }
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     MiniLights(mode: .idle).accessibilityHidden(true)

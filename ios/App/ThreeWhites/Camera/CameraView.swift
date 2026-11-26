@@ -41,8 +41,8 @@ struct CameraView: View {
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .onChange(of: app.preferences.capture) { _, settings in camera.apply(settings) }
-        .fullScreenCover(isPresented: $app.isResultOpen) {
-            SessionFlowPlaceholder()
+        .fullScreenCover(isPresented: $app.isResultOverCamera) {
+            SessionFlowView()
         }
     }
 
@@ -335,18 +335,6 @@ private struct CameraMessage: View {
                 Link("Otwórz Ustawienia", destination: url).buttonStyle(.glassProminent)
             }
             Button("Zamknij", action: close).foregroundStyle(.white.opacity(0.7))
-        }
-    }
-}
-
-/// Stands in for the analysis and result screens until they exist.
-private struct SessionFlowPlaceholder: View {
-    @Environment(AppModel.self) private var app
-
-    var body: some View {
-        VStack(spacing: 16) {
-            Text(String(describing: app.session.phase)).font(.caption).padding()
-            Button("Zamknij") { app.isResultOpen = false }
         }
     }
 }

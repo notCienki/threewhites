@@ -149,4 +149,14 @@ import Testing
         }
         #expect(finished == count)
     }
+
+    /// Vision can fail (no neural engine in the simulator, memory pressure): the user is asked to tap the plate instead.
+    @Test func failingPlateDetectionAsksForATap() async throws {
+        struct BrokenFinder: PlateCandidateFinding {
+            func candidates(in frame: GrayFrame, color: CGImage?) throws -> [PlateCandidate] { throw CancellationError() }
+        }
+        let outcome = try await LiftAnalyzer(finder: BrokenFinder())
+            .analyze(try await TestVideo.benchLikeDisk(reps: 1), options: AnalysisOptions(lift: .bench, mode: .training)) { _ in }
+        guard case .needsPlateTap = outcome else { Issue.record("\(outcome)"); return }
+    }
 }
