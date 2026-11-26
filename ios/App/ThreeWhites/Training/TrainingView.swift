@@ -36,12 +36,6 @@ struct TrainingView: View {
                 pickedVideo = nil
                 Task { await model.importVideo(item) }
             }
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    MiniLights(mode: .idle).accessibilityHidden(true)
-                }
-                .sharedBackgroundVisibility(.hidden)
-            }
         }
     }
 

@@ -6,6 +6,7 @@ struct NewSetCard: View {
     @Environment(AppModel.self) private var model
     let onRecord: () -> Void
     let onImport: () -> Void
+    @State private var isExplainingModes = false
 
     var body: some View {
         @Bindable var preferences = model.preferences
@@ -15,10 +16,17 @@ struct NewSetCard: View {
                     ForEach(Lift.allCases, id: \.self) { Text($0.displayName).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                Picker("Tryb", selection: $preferences.mode) {
-                    ForEach([AnalysisMode.training, .ipf], id: \.self) { Text($0.title).tag($0) }
+                HStack(spacing: 8) {
+                    Picker("Tryb", selection: $preferences.mode) {
+                        ForEach([AnalysisMode.training, .ipf], id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    Button { isExplainingModes = true } label: {
+                        Image(systemName: "info.circle").font(.body).foregroundStyle(Color.tw(.textSecondary))
+                            .frame(width: 32, height: 32)
+                    }
+                    .accessibilityLabel("Czym różnią się tryby")
                 }
-                .pickerStyle(.segmented)
                 Button(action: onRecord) {
                     HStack(spacing: 10) {
                         Circle().fill(Color.tw(.zoneNearFailure)).frame(width: 14, height: 14)
@@ -36,6 +44,9 @@ struct NewSetCard: View {
                     .foregroundStyle(Color.tw(.textSecondary))
                     .frame(minHeight: 44)
             }
+        }
+        .sheet(isPresented: $isExplainingModes) {
+            ModesExplanation().presentationDetents([.medium, .large]).tint(Color.tw(.text))
         }
     }
 }
