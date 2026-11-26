@@ -52,8 +52,8 @@ enum SampleData {
         let reps = velocities.enumerated().map { index, velocity in
             let color = verdicts?[index]
             let criteria = color == .red
-                ? [CriterionResult(.benchMotionlessPause, .failed(reason: "Pauza 0,12 s"))]
-                : [CriterionResult(.benchMotionlessPause, .passed(note: index == 1 ? "Pauza na granicy" : nil))]
+                ? [CriterionResult(.benchMotionlessPause, .failed(reason: String(localized: "Pauza za krótka: \((0.12).formatted(.number.precision(.fractionLength(2)))) s", bundle: KitStrings.bundle)))]
+                : [CriterionResult(.benchMotionlessPause, .passed(note: index == 1 ? String(localized: "Pauza na granicy", bundle: KitStrings.bundle) : nil))]
             return RepAnalysis(phases: RepPhases(start: index * 150, turn: index * 150 + 50, pauseStart: index * 150 + 50,
                                                  pauseEnd: index * 150 + 80, end: index * 150 + 130),
                                metrics: RepMetrics(rangeMeters: 0.41, eccentricSeconds: 0.9, pauseSeconds: 0.5,
