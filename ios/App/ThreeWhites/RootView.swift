@@ -3,6 +3,7 @@ import ThreeWhitesDesign
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
     @State private var tab = UserDefaults.standard.string(forKey: "startTab") == "history" ? AppTab.history : .training
 
     var body: some View {
@@ -22,7 +23,9 @@ struct RootView: View {
         .fullScreenCover(isPresented: $model.isResultOverTabs) {
             SessionFlowView()
         }
-        .task { await model.session.resumePending() }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active { Task { await model.resumeLeftovers() } }
+        }
     }
 }
 

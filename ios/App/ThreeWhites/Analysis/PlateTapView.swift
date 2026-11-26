@@ -58,7 +58,7 @@ struct PlateTapView: View {
                 })
             }
             HStack(spacing: 12) {
-                Button("Anuluj") { app.session.reset(); app.isResultOpen = false }
+                Button("Anuluj") { try? app.session.discardRecording() }
                     .buttonStyle(.glass)
                 Button("Analizuj", action: confirm)
                     .buttonStyle(.glassProminent)

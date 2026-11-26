@@ -32,7 +32,7 @@ struct SessionFlowView: View {
         .tint(Color.tw(.text))
         .animation(.spring(duration: 0.45, bounce: 0.1), value: PhaseKind(app.session.phase))
         .onChange(of: app.session.phase) { _, phase in
-            if phase == .finished { close() }
+            if phase == .finished || (phase == .idle && app.session.failure == nil) { close() }
         }
     }
 

@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import PhotosUI
 import SwiftUI
+import UIKit
 import SwiftData
 import ThreeWhitesCore
 import ThreeWhitesDesign
@@ -46,9 +47,35 @@ final class AppModel {
         Task {
             pending.video = await recordings.settle(pending.video)
             try? context.save()
-            await session.start(pending)
+            await withBackgroundTime { await self.session.start(pending) }
             changed()
         }
+    }
+
+    /// Picks up work left over when the app was closed: unfinished analyses and gallery copies that failed.
+    func resumeLeftovers() async {
+        let context = container.mainContext
+        for set in (drafts() + savedSets()) where Self.isWaitingForGallery(set.video) {
+            set.video = await recordings.settle(set.video)
+        }
+        try? context.save()
+        guard session.phase == .idle, (try? context.fetchCount(FetchDescriptor<PendingRecording>())) ?? 0 > 0 else { return }
+        isResultOpen = true
+        await withBackgroundTime { await self.session.resumePending() }
+        if session.phase == .idle, session.failure == nil { isResultOpen = false }
+        changed()
+    }
+
+    /// Asks iOS for extra time so an analysis survives the screen locking between sets.
+    private func withBackgroundTime(_ work: @escaping @MainActor () async -> Void) async {
+        let task = UIApplication.shared.beginBackgroundTask(withName: "analysis")
+        await work()
+        if task != .invalid { UIApplication.shared.endBackgroundTask(task) }
+    }
+
+    private static func isWaitingForGallery(_ reference: VideoReference) -> Bool {
+        if case .galleryPendingLocal = reference { return true }
+        return false
     }
 
     /// A video chosen from Photos: referenced in the library when possible, otherwise copied in.
@@ -64,7 +91,7 @@ final class AppModel {
         let pending = PendingRecording(createdAt: .now, lift: preferences.lift, mode: preferences.mode, video: reference,
                                        plateDiameterMeters: preferences.capture.plateDiameterMeters)
         isResultOpen = true
-        await session.start(pending)
+        await withBackgroundTime { await self.session.start(pending) }
         changed()
     }
 

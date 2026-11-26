@@ -21,7 +21,10 @@ struct AnalysisView: View {
                     .accessibilityValue(Text(progress, format: .percent.precision(.fractionLength(0))))
             }
             Spacer()
-            Button("Anuluj") { app.session.cancel() }
+            Button("Anuluj") {
+                try? app.session.discardRecording()
+                app.session.cancel()
+            }
                 .foregroundStyle(Color.tw(.textSecondary))
                 .frame(minHeight: 44)
         }

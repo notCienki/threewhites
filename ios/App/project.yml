@@ -19,6 +19,11 @@ targets:
       - ThreeWhites
       - path: ../../design/icon/ThreeWhites.icon
         buildPhase: resources
+    info:
+      path: ThreeWhites/Info.plist
+      properties:
+        UILaunchScreen:
+          UIColorName: LaunchBackground
     dependencies:
       - package: ThreeWhitesKit
         product: ThreeWhitesKit
@@ -32,7 +37,6 @@ targets:
         PRODUCT_NAME: ThreeWhites
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: ThreeWhites
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_NSCameraUsageDescription: "Kamera nagrywa serię do analizy."
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Mikrofon nagrywa dźwięk razem z serią."
