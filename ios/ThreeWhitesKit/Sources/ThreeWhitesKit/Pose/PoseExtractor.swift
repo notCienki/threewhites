@@ -1,0 +1,66 @@
+import CoreGraphics
+import Foundation
+import Vision
+
+/// Finds the lifter's body joints in selected frames with Vision.
+public enum PoseExtractor {
+    static let minJointConfidence: Float = 0.3
+    static let horizontalWeight = 0.1
+    static let maxContactDistance = 60.0
+    static let maxShoulderAboveBarOnBench = 40.0
+
+    /// Poses of the lifter in `frames`, in analysis-frame pixels; frames where nobody is found are skipped.
+    public static func poses(reader: VideoFrameReader, frames: [Int], lift: Lift,
+                             nearBar: (Int) -> CGPoint?) async throws -> [PoseFrame] {
+        var result: [PoseFrame] = []
+        for index in frames {
+            let image = try await reader.color(at: index)
+            let request = VNDetectHumanBodyPoseRequest()
+            try VNImageRequestHandler(cgImage: image).perform([request])
+            let people = try (request.results ?? []).map {
+                try pose(of: $0, frameIndex: index, width: reader.info.width, height: reader.info.height)
+            }
+            if let lifter = lifter(among: people, bar: nearBar(index), lift: lift) { result.append(lifter) }
+        }
+        return result
+    }
+
+    /// The person whose hands (bench, deadlift) or shoulders (squat) are at the height of the bar,
+    /// or the most completely detected person when the bar is unknown. Seen from the side the bar is
+    /// horizontal and tracked at the plate, so only the vertical distance says who holds it.
+    static func lifter(among people: [PoseFrame], bar: CGPoint?, lift: Lift) -> PoseFrame? {
+        guard let bar else { return people.max { $0.joints.count < $1.joints.count } }
+        let contact: [Joint] = lift == .squat ? [.leftShoulder, .rightShoulder] : [.leftWrist, .rightWrist]
+        return people
+            .filter { distance($0, to: bar, using: contact) <= maxContactDistance }
+            .filter { lift != .bench || !isStandingOver(bar, $0) }
+            .min { distance($0, to: bar, using: contact) < distance($1, to: bar, using: contact) }
+    }
+
+    /// A bench presser lies under the bar; someone whose shoulders are well above it is standing next to it.
+    private static func isStandingOver(_ bar: CGPoint, _ pose: PoseFrame) -> Bool {
+        [Joint.leftShoulder, .rightShoulder].compactMap { pose.joints[$0] }.contains { $0.y < bar.y - maxShoulderAboveBarOnBench }
+    }
+
+    private static func distance(_ pose: PoseFrame, to bar: CGPoint, using contact: [Joint]) -> Double {
+        contact.compactMap { pose.joints[$0] }.map { abs($0.y - bar.y) + horizontalWeight * abs($0.x - bar.x) }.min() ?? .infinity
+    }
+
+    private static let names: [(VNHumanBodyPoseObservation.JointName, Joint)] = [
+        (.nose, .nose), (.leftEar, .leftEar), (.rightEar, .rightEar),
+        (.leftShoulder, .leftShoulder), (.rightShoulder, .rightShoulder),
+        (.leftElbow, .leftElbow), (.rightElbow, .rightElbow), (.leftWrist, .leftWrist), (.rightWrist, .rightWrist),
+        (.leftHip, .leftHip), (.rightHip, .rightHip), (.leftKnee, .leftKnee), (.rightKnee, .rightKnee),
+        (.leftAnkle, .leftAnkle), (.rightAnkle, .rightAnkle)
+    ]
+
+    private static func pose(of observation: VNHumanBodyPoseObservation, frameIndex: Int, width: Int, height: Int) throws -> PoseFrame {
+        let points = try observation.recognizedPoints(.all)
+        var joints: [Joint: CGPoint] = [:]
+        for (name, joint) in names {
+            guard let point = points[name], point.confidence >= minJointConfidence else { continue }
+            joints[joint] = CGPoint(x: point.location.x * Double(width), y: (1 - point.location.y) * Double(height))
+        }
+        return PoseFrame(frameIndex: frameIndex, joints: joints)
+    }
+}
