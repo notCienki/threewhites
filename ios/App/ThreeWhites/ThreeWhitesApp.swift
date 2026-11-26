@@ -12,10 +12,12 @@ struct ThreeWhitesApp: App {
             RootView()
                 .environment(model)
                 .task {
+                    #if DEBUG
                     let options = LaunchOptions()
                     if let video = options.analyse { await model.analyseCopy(of: video) }
                     if options.openLatest, let latest = model.savedSets().first { model.open([latest]) }
                     if options.sampleDraft { model.open(SampleData.draft(model.container.mainContext)) }
+                    #endif
                 }
                 .modelContainer(model.container)
                 .preferredColorScheme(LaunchOptions().colorScheme ?? model.preferences.appearance.colorScheme)
