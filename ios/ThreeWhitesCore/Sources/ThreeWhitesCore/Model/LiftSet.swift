@@ -56,6 +56,12 @@ public final class LiftSet {
         set { (videoKind, videoValue) = newValue.storage }
     }
 
+    /// Stores a corrected analysis (for example with a rep removed).
+    public func replaceAnalysis(_ analysis: StoredSetAnalysis) {
+        analysisData = (try? JSONEncoder().encode(analysis)) ?? analysisData
+        decoded = analysis
+    }
+
     /// `nil` only if the stored data is damaged; screens then show the set without its details.
     public var analysis: StoredSetAnalysis? {
         if let decoded { return decoded }

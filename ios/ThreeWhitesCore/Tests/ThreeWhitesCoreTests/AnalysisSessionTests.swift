@@ -271,4 +271,83 @@ import ThreeWhitesKit
         try s.discardRecording()
         #expect(released == [.local(fileName: "a.mov")])
     }
+
+    // MARK: Correcting the plate
+
+    @Test func repickAsksForATapOnTheSetsFirstRep() async throws {
+        let context = try inMemoryContext()
+        let set = insertSet(context, weight: 120, reps: 3)
+        let s = session(FakeAnalyzer([]), context)
+        await s.repick(set)
+        guard case .needsTap(let frameIndex, _) = s.phase else { Issue.record("\(s.phase)"); return }
+        #expect(frameIndex == 0)
+    }
+
+    @Test func repickReplacesTheSetAndKeepsWhatTheLifterEntered() async throws {
+        let context = try inMemoryContext()
+        let set = insertSet(context, weight: 120, reps: 3)
+        set.rpe = 8
+        set.note = "łokcie"
+        let analyzer = FakeAnalyzer([done([sampleSet(velocities: [0.5, 0.45])])])
+        let s = session(analyzer, context)
+        await s.repick(set)
+        await s.confirmPlate(PlateSeed(frameIndex: 0, center: CGPoint(x: 100, y: 100), radius: 60))
+        guard case .results(let sets, _) = s.phase, let replaced = sets.first else { Issue.record("\(s.phase)"); return }
+        #expect(replaced.id != set.id)
+        #expect(replaced.status == .saved)
+        #expect(replaced.weightKg == 120)
+        #expect(replaced.rpe == 8)
+        #expect(replaced.note == "łokcie")
+        #expect(replaced.reps == 2)
+        #expect(try context.fetchCount(FetchDescriptor<LiftSet>()) == 1)
+        #expect(try pendingCount(context) == 0)
+    }
+
+    @Test func cancellingARepickKeepsTheOriginalSet() async throws {
+        let context = try inMemoryContext()
+        let set = insertSet(context, weight: 120, reps: 3)
+        let s = session(FakeAnalyzer([]), context)
+        await s.repick(set)
+        try s.discardRecording()
+        #expect(try context.fetchCount(FetchDescriptor<LiftSet>()) == 1)
+        #expect(set.status == .saved)
+    }
+
+    @Test func cancellingARepickReturnsToTheSetsResult() async throws {
+        let context = try inMemoryContext()
+        let set = insertSet(context, weight: 120, reps: 3)
+        let s = session(FakeAnalyzer([]), context)
+        await s.repick(set)
+        try s.discardRecording()
+        guard case .results(let sets, 0) = s.phase else { Issue.record("expected the result again"); return }
+        #expect(sets.map(\.id) == [set.id])
+    }
+
+    @Test func repickKeepsOnlyTheSetItCorrects() async throws {
+        let context = try inMemoryContext()
+        let set = insertSet(context, weight: 120, reps: 3)
+        (set.setIndex, set.setCount) = (0, 2)
+        let other = sampleSet(velocities: [0.4, 0.35], start: 60)
+        let s = session(FakeAnalyzer([done([sampleSet(velocities: [0.5, 0.45]), other])]), context)
+        await s.repick(set)
+        await s.confirmPlate(PlateSeed(frameIndex: 0, center: CGPoint(x: 100, y: 100), radius: 60))
+        guard case .results(let sets, _) = s.phase else { Issue.record("\(s.phase)"); return }
+        #expect(sets.count == 1)
+        #expect(sets.first?.weightKg == 120)
+        #expect(sets.first.map { [$0.setIndex, $0.setCount] } == [0, 2])
+        #expect(try context.fetchCount(FetchDescriptor<LiftSet>()) == 1)
+    }
+
+    @Test func retryingAFailedRepickStillReplacesTheSet() async throws {
+        let context = try inMemoryContext()
+        let set = insertSet(context, weight: 120, reps: 3)
+        let s = session(FakeAnalyzer([.failure(FakeError()), done([sampleSet(velocities: [0.5, 0.45])])]), context)
+        await s.repick(set)
+        await s.confirmPlate(PlateSeed(frameIndex: 0, center: CGPoint(x: 100, y: 100), radius: 60))
+        #expect(s.failure == .analysisFailed)
+        guard let recording = s.recording else { Issue.record("recording dropped"); return }
+        await s.start(recording)
+        #expect(try context.fetchCount(FetchDescriptor<LiftSet>()) == 1)
+        #expect(try context.fetch(FetchDescriptor<LiftSet>()).first?.weightKg == 120)
+    }
 }

@@ -43,6 +43,8 @@ public final class AnalysisSession {
     @ObservationIgnored private let videoURL: (VideoReference) async -> URL?
     @ObservationIgnored private var analysis: Task<Void, Never>?
     @ObservationIgnored private var isAnalysing = false
+    /// Sets being analysed again from a corrected plate; they are replaced when the new analysis finishes.
+    @ObservationIgnored private var replacing: [LiftSet] = []
     /// Recordings whose analysis failed since launch; resuming skips them so they do not loop or block newer ones.
     @ObservationIgnored private var failedThisRun: Set<UUID> = []
 
@@ -57,6 +59,7 @@ public final class AnalysisSession {
     /// Analyses a new or interrupted recording; returns when the analysis has finished or stopped.
     public func start(_ pending: PendingRecording) async {
         guard !isAnalysing else { return }
+        if pending !== recording { replacing = [] }
         if pending.modelContext == nil { context.insert(pending) }
         try? context.save()
         recording = pending
@@ -98,6 +101,22 @@ public final class AnalysisSession {
         await analyse(pending, seed: seed)
     }
 
+    /// Analyses a set's recording again from a plate the user points at, when the bar was followed wrongly.
+    /// Nothing is stored until the new analysis finishes; the weight, RPE and note carry over.
+    public func repick(_ set: LiftSet) async {
+        guard !isAnalysing, let analysis = set.analysis else { return }
+        failure = nil
+        guard let url = await videoURL(set.video), let frame = analysis.set.reps.first?.phases.start,
+              let image = try? await analyzer.image(at: frame, in: url) else {
+            failure = .videoUnavailable
+            return
+        }
+        replacing = [set]
+        recording = PendingRecording(createdAt: set.date.addingTimeInterval(-analysis.set.timeRange.lowerBound), lift: set.lift,
+                                     mode: set.mode, video: set.video, plateDiameterMeters: set.plateDiameterMeters)
+        phase = .needsTap(frameIndex: frame, image: image)
+    }
+
     /// From „no reps found”: show a frame so the user can point at the plate.
     public func requestTap() async {
         guard case .noReps = phase, let pending = recording, let url = await videoURL(pending.video),
@@ -118,9 +137,17 @@ public final class AnalysisSession {
     }
 
     /// Gives up on a recording without reps; the video itself stays where it is.
+    /// Giving up on a corrected plate goes back to the set as it was.
     public func discardRecording() throws {
+        if !replacing.isEmpty {
+            let sets = replacing
+            replacing = []
+            recording = nil
+            phase = .results(sets: sets, current: 0)
+            return
+        }
         let video = recording?.video
-        if let recording { context.delete(recording) }
+        if let recording, recording.modelContext != nil { context.delete(recording) }
         try context.save()
         recording = nil
         phase = .finished
@@ -154,7 +181,7 @@ public final class AnalysisSession {
 
     private func run(_ pending: PendingRecording, seed: PlateSeed?) async {
         guard let url = await videoURL(pending.video) else {
-            context.delete(pending)
+            if pending.modelContext != nil { context.delete(pending) }
             try? context.save()
             recording = nil
             fail(.videoUnavailable)
@@ -182,7 +209,7 @@ public final class AnalysisSession {
     }
 
     private func finish(_ pending: PendingRecording, with result: AnalysisResult) {
-        let stored = StoredSetAnalysis.sets(from: result)
+        let stored = corrected(StoredSetAnalysis.sets(from: result))
         guard !stored.isEmpty else {
             phase = .noReps(notes: result.notes)
             return
@@ -192,10 +219,35 @@ public final class AnalysisSession {
                     setIndex: index, setCount: stored.count, plateDiameterMeters: pending.plateDiameterMeters)
         }
         sets.forEach(context.insert)
-        context.delete(pending)
+        carryOver(into: sets)
+        if pending.modelContext != nil { context.delete(pending) }
         try? context.save()
         recording = nil
         phase = .results(sets: sets, current: 0)
+    }
+
+    /// A corrected plate re-reads the whole recording; only the set being corrected is kept, the recording's other sets stay as they are.
+    private func corrected(_ stored: [StoredSetAnalysis]) -> [StoredSetAnalysis] {
+        let targets = replacing.compactMap { $0.analysis?.set.timeRange }
+        guard !targets.isEmpty, !stored.isEmpty else { return stored }
+        let overlapping = stored.filter { analysis in targets.contains { $0.overlaps(analysis.set.timeRange) } }
+        if !overlapping.isEmpty { return overlapping }
+        let start = targets[0].lowerBound
+        return stored.min { abs($0.set.timeRange.lowerBound - start) < abs($1.set.timeRange.lowerBound - start) }.map { [$0] } ?? []
+    }
+
+    /// A corrected set keeps what the lifter entered; the sets it replaces go.
+    private func carryOver(into sets: [LiftSet]) {
+        for (old, new) in zip(replacing.sorted { $0.setIndex < $1.setIndex }, sets) {
+            (new.setIndex, new.setCount) = (old.setIndex, old.setCount)
+            guard old.status == .saved else { continue }
+            new.weightKg = old.weightKg
+            new.rpe = old.rpe
+            new.note = old.note
+            new.status = .saved
+        }
+        replacing.forEach(context.delete)
+        replacing = []
     }
 
     private func report(progress: Double) {

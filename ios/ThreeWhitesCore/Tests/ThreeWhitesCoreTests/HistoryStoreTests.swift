@@ -144,4 +144,31 @@ import ThreeWhitesKit
         try HistoryStore(context: context).save(draft, weightKg: 140, reps: 3, rpe: 11, note: nil)
         #expect(draft.rpe == nil)
     }
+
+    @Test func removingARepRecomputesTheSet() throws {
+        let context = try inMemoryContext()
+        let set = insertSet(context, weight: 120, reps: 3)
+        try HistoryStore(context: context).removeRep(at: 1, from: set)
+        let analysis = try #require(set.analysis)
+        #expect(analysis.set.reps.map(\.metrics.meanVelocity) == [0.45, 0.33])
+        #expect(abs(analysis.set.metrics.velocityLossPercent - (0.45 - 0.33) / 0.45 * 100) < 1e-9)
+        #expect(set.reps == 2)
+        #expect(set.detectedReps == 2)
+    }
+
+    @Test func theOnlyRepCannotBeRemoved() throws {
+        let context = try inMemoryContext()
+        let set = LiftSet(date: monday, lift: .bench, mode: .training, video: .local(fileName: "a.mov"),
+                          analysis: sampleStored(sampleSet(velocities: [0.4])), setIndex: 0, setCount: 1)
+        context.insert(set)
+        #expect(throws: HistoryStore.EditError.lastRep) { try HistoryStore(context: context).removeRep(at: 0, from: set) }
+    }
+
+    @Test func removedRepStaysRemovedAfterFetchingAgain() throws {
+        let context = try inMemoryContext()
+        let set = insertSet(context, weight: 120, reps: 3)
+        try HistoryStore(context: context).removeRep(at: 0, from: set)
+        let fetched = try #require(try context.fetch(FetchDescriptor<LiftSet>()).first)
+        #expect(fetched.analysis?.set.reps.count == 2)
+    }
 }

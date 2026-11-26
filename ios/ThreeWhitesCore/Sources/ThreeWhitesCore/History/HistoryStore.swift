@@ -22,6 +22,27 @@ public final class HistoryStore {
 
     public static let rpeScale = 6.0...10.0
 
+    public enum EditError: Error, Equatable {
+        case lastRep, damagedAnalysis
+    }
+
+    /// Drops a movement the engine took for a rep; the set's speed and velocity loss are worked out again.
+    public func removeRep(at index: Int, from set: LiftSet) throws {
+        guard let stored = set.analysis else { throw EditError.damagedAnalysis }
+        guard stored.set.reps.count > 1 else { throw EditError.lastRep }
+        guard stored.set.reps.indices.contains(index) else { return }
+        var reps = stored.set.reps
+        reps.remove(at: index)
+        let analysis = SetAnalysis(reps: reps,
+                                   metrics: SetMetrics(reps: reps.map(\.metrics), pathSpreadMeters: stored.set.metrics.pathSpreadMeters),
+                                   timeRange: stored.set.timeRange, barPath: stored.set.barPath)
+        set.replaceAnalysis(StoredSetAnalysis(set: analysis, fps: stored.fps, frameSize: stored.frameSize, notes: stored.notes,
+                                              trackingConfidence: stored.trackingConfidence, scaleAdjusted: stored.scaleAdjusted))
+        set.detectedReps = reps.count
+        set.reps = max(1, set.reps - 1)
+        try context.save()
+    }
+
     public func save(_ set: LiftSet, weightKg: Double, reps: Int, rpe: Double? = nil, note: String? = nil) throws {
         apply(to: set, weightKg: weightKg, reps: reps, rpe: rpe, note: note)
         set.status = .saved
