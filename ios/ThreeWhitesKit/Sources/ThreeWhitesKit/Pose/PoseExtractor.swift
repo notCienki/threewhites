@@ -10,7 +10,7 @@ public enum PoseExtractor {
     static let maxShoulderAboveBarOnBench = 40.0
 
     /// Poses of the lifter in `frames`, in analysis-frame pixels; frames where nobody is found are skipped.
-    public static func poses(reader: VideoFrameReader, frames: [Int], lift: Lift,
+    nonisolated(nonsending) public static func poses(reader: VideoFrameReader, frames: [Int], lift: Lift,
                              nearBar: (Int) -> CGPoint?) async throws -> [PoseFrame] {
         var result: [PoseFrame] = []
         for index in frames {

@@ -63,7 +63,7 @@ public final class VideoFrameReader {
     }
 
     /// Upright colour frame at analysis size (for Vision requests).
-    public func color(at index: Int) async throws -> CGImage {
+    nonisolated(nonsending) public func color(at index: Int) async throws -> CGImage {
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
         generator.requestedTimeToleranceBefore = .zero

@@ -1,0 +1,37 @@
+import Foundation
+import Testing
+@testable import ThreeWhitesKit
+
+/// Run with THREEWHITES_RECORDINGS=1 on a machine that has the local recordings.
+@Suite(.enabled(if: Recordings.regressionRequested), .serialized) struct RecordingRegressionTests {
+    private func analyze(_ url: URL, fixture: String, mode: AnalysisMode) async throws -> AnalysisResult? {
+        let start = Date()
+        let outcome = try await LiftAnalyzer().analyze(url, options: AnalysisOptions(lift: .bench, mode: mode),
+                                                       seed: Recordings.seed(fromFixture: fixture)) { _ in }
+        print("analysis of \(url.lastPathComponent) took \(String(format: "%.1f", Date().timeIntervalSince(start))) s")
+        guard case .done(let result) = outcome else { return nil }
+        return result
+    }
+
+    @Test func recording6739MatchesPrototype() async throws {
+        let result = try #require(try await analyze(Recordings.bench6739, fixture: "bench-6739", mode: .training))
+        let reps = result.sets.flatMap(\.reps)
+        #expect(reps.count == 1)
+        #expect(abs((reps.first?.metrics.meanVelocity ?? 0) - 0.35) < 0.02)
+        #expect(abs((reps.first?.metrics.rangeMeters ?? 0) - 0.41) < 0.01)
+    }
+
+    @Test func recording6771IsRed() async throws {
+        let result = try #require(try await analyze(Recordings.bench6771, fixture: "bench-6771", mode: .ipf))
+        let verdict = try #require(result.sets.first?.reps.first?.verdict)
+        #expect(verdict.color == .red)
+        #expect(verdict.failures.contains { $0.criterion == .benchNoDownwardPress })
+    }
+
+    @Test(arguments: [(Recordings.bench6765, "bench-6765"), (Recordings.bench6878, "bench-6878")])
+    func everyRepOfALongSetIsKept(url: URL, fixture: String) async throws {
+        let result = try #require(try await analyze(url, fixture: fixture, mode: .training))
+        let expected = SetSegmenter.sets(reps(fixture), in: TrajectoryCleaner.signal(from: Fixture.load(fixture))).map(\.count)
+        #expect(result.sets.map(\.reps.count) == expected)
+    }
+}

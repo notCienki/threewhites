@@ -2,6 +2,7 @@ import AVFoundation
 import CoreGraphics
 import CoreVideo
 import Foundation
+@testable import ThreeWhitesKit
 
 enum TestVideoError: Error {
     case writerFailed(String)
@@ -52,5 +53,42 @@ enum TestVideo {
         await writer.finishWriting()
         guard writer.status == .completed else { throw TestVideoError.writerFailed("\(String(describing: writer.error))") }
         return url
+    }
+}
+
+extension TestVideo {
+    static let benchPlateRadius = 80.0
+    static let benchPlateStart = CGPoint(x: 200, y: 640)
+    static var benchSeed: PlateSeed { PlateSeed(frameIndex: 0, center: benchPlateStart, radius: benchPlateRadius) }
+
+    /// A plate moving like a paused bench press: racked, unracked, `reps` reps with a 0.5 s pause, reracked.
+    static func benchLikeDisk(reps: Int) async throws -> URL {
+        var profile = HeightProfile(fps: 30)
+        profile.hold(1)
+        profile.move(to: 0.15, in: 0.5)
+        profile.hold(1)
+        for _ in 0..<reps {
+            profile.move(to: -0.26, in: 0.9)
+            profile.hold(0.5)
+            profile.move(to: 0.15, in: 1.0)
+            profile.hold(0.6)
+        }
+        profile.move(to: 0, in: 0.5)
+        profile.hold(1)
+        let heights = profile.heights
+        let metersPerPixel = 0.45 / (2 * benchPlateRadius)
+        return try await make(size: CGSize(width: 540, height: 960), fps: 30, seconds: Double(heights.count) / 30, portrait: false) { index, context in
+            context.setFillColor(gray: 0.16, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: 540, height: 960))
+            let center = CGPoint(x: benchPlateStart.x, y: benchPlateStart.y - heights[min(index, heights.count - 1)] / metersPerPixel)
+            SyntheticFrames.drawPlate(context, center: center, radius: benchPlateRadius, shade: 1)
+        }
+    }
+
+    static func featureless(seconds: Double = 2) async throws -> URL {
+        try await make(size: CGSize(width: 540, height: 960), fps: 30, seconds: seconds, portrait: false) { _, context in
+            context.setFillColor(gray: 0.3, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: 540, height: 960))
+        }
     }
 }
