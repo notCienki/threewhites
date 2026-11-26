@@ -42,8 +42,13 @@ struct PlateTapView: View {
                             .transition(.scale(scale: 1.4).combined(with: .opacity))
                     }
                 }
+                // The touch area covers the whole space, not just the image's unshifted frame.
+                .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
                 .contentShape(Rectangle())
-                .onTapGesture { location in place(at: fit.imagePoint(location)) }
+                .onTapGesture { location in
+                    guard fit.contains(location) else { return }
+                    place(at: fit.imagePoint(location))
+                }
                 .gesture(MagnifyGesture()
                     .onChanged { value in
                         guard center != nil else { return }
@@ -109,6 +114,10 @@ struct PlateTapView: View {
             scale = min(bounds.width / width, bounds.height / height)
             size = CGSize(width: width * scale, height: height * scale)
             origin = CGPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2)
+        }
+
+        func contains(_ point: CGPoint) -> Bool {
+            CGRect(origin: origin, size: size).contains(point)
         }
 
         func imagePoint(_ point: CGPoint) -> CGPoint {
