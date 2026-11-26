@@ -8,6 +8,7 @@ struct CameraView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var camera = CameraModel()
     @State private var focus: FocusMark?
+    @State private var isAdjustingExposure = false
 
     var body: some View {
         @Bindable var app = app
@@ -19,12 +20,13 @@ struct CameraView: View {
             case .ready:
                 CameraPreview(model: camera) { devicePoint, viewPoint, lock in
                     camera.engine.focus(at: devicePoint, lock: lock)
+                    camera.exposureBias = 0
                     withAnimation(.spring(duration: 0.3)) { focus = FocusMark(point: viewPoint, locked: lock) }
                 }
                 .ignoresSafeArea()
                 .transition(.opacity)
                 if let focus, !camera.isRecording {
-                    FocusBox(mark: focus) { camera.engine.setExposureBias($0) }
+                    FocusBox(mark: focus)
                 }
                 controls
             case .unavailable:
@@ -68,7 +70,9 @@ struct CameraView: View {
             if camera.isRecording {
                 RecordingTimer(started: camera.recordingStarted)
             } else {
-                CaptureCapsule(rotation: camera.iconRotation)
+                CaptureCapsule(rotation: camera.iconRotation, exposureBias: camera.exposureBias) {
+                    withAnimation(.spring(duration: 0.3)) { isAdjustingExposure.toggle() }
+                }
                 LiftPill()
                 if camera.recordingFailed {
                     MessagePill(text: "Nagranie nie powiodło się. Spróbuj jeszcze raz.")
@@ -77,6 +81,9 @@ struct CameraView: View {
                 }
             }
             Spacer()
+            if isAdjustingExposure && !camera.isRecording {
+                ExposureSlider(bias: $camera.exposureBias).transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
             if !camera.isRecording {
                 LensPicker(lenses: camera.lenses, zoom: camera.zoom, rotation: camera.iconRotation) { factor in
                     camera.select(zoom: factor)
@@ -118,33 +125,52 @@ struct FocusMark: Equatable {
     let locked: Bool
 }
 
-/// The yellow focus square; dragging up or down beside it changes the exposure.
+/// The yellow focus square where the camera focused and metered.
 private struct FocusBox: View {
     let mark: FocusMark
-    let setBias: (Float) -> Void
-    @State private var bias: Float = 0
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
+        ZStack(alignment: .top) {
             RoundedRectangle(cornerRadius: 3).stroke(Color.yellow, lineWidth: 1.5).frame(width: 72, height: 72)
-            Image(systemName: "sun.max.fill").font(.caption).foregroundStyle(.yellow).offset(x: 80, y: 28 - CGFloat(bias) * 20)
             if mark.locked {
                 Text("BLOKADA AE/AF").font(.caption2.bold()).foregroundStyle(.black)
                     .padding(.horizontal, 6).padding(.vertical, 2).background(.yellow, in: Capsule()).offset(y: -26)
             }
         }
         .position(mark.point)
-        .gesture(DragGesture().onChanged { value in
-            bias = Float(max(-2, min(2, -value.translation.height / 60)))
-            setBias(bias)
-        })
-        .allowsHitTesting(true)
+        .allowsHitTesting(false)
+    }
+}
+
+/// Exposure compensation like the Camera app: −2 to +2 in tenths, with a click at zero.
+private struct ExposureSlider: View {
+    @Binding var bias: Float
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "sun.min").foregroundStyle(.white.opacity(0.7))
+            Slider(value: $bias, in: -2...2, step: 0.1)
+                .tint(.yellow)
+                .accessibilityLabel("Ekspozycja")
+                .accessibilityValue(Text(bias, format: .number.precision(.fractionLength(1))))
+            Image(systemName: "sun.max.fill").foregroundStyle(.white.opacity(0.9))
+            Text(bias, format: .number.precision(.fractionLength(1)).sign(strategy: .always(includingZero: false)))
+                .font(.footnote.weight(.semibold).monospacedDigit())
+                .foregroundStyle(.yellow)
+                .frame(width: 38)
+        }
+        .padding(.horizontal, 16).frame(height: 48)
+        .glassEffect(.regular, in: .capsule)
+        .padding(.horizontal, 24)
+        .sensoryFeedback(.selection, trigger: bias == 0)
     }
 }
 
 private struct CaptureCapsule: View {
     @Environment(AppModel.self) private var app
     let rotation: Double
+    let exposureBias: Float
+    let toggleExposure: () -> Void
 
     var body: some View {
         @Bindable var preferences = app.preferences
@@ -157,6 +183,14 @@ private struct CaptureCapsule: View {
                     .frame(width: 44, height: 36)
             }
             .accessibilityLabel(preferences.capture.torch ? "Wyłącz latarkę" : "Włącz latarkę")
+            divider
+            Button(action: toggleExposure) {
+                Image(systemName: exposureBias == 0 ? "plusminus.circle" : "plusminus.circle.fill")
+                    .foregroundStyle(exposureBias == 0 ? Color.white : Color.yellow)
+                    .rotationEffect(.degrees(rotation))
+                    .frame(width: 44, height: 36)
+            }
+            .accessibilityLabel("Ekspozycja")
             divider
             Menu {
                 Picker("Rozdzielczość", selection: $preferences.capture.resolution) {

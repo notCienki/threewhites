@@ -18,6 +18,9 @@ final class CameraModel {
     private(set) var recordingStarted: Date?
     private(set) var hint: SetupHint?
     private(set) var recordingFailed = false
+    var exposureBias: Float = 0 {
+        didSet { if exposureBias != oldValue { engine.setExposureBias(exposureBias) } }
+    }
     /// How far the phone is turned from portrait, for rotating icons (degrees).
     var iconRotation: Double = 0
     var captureRotationAngle: CGFloat = 90 {
