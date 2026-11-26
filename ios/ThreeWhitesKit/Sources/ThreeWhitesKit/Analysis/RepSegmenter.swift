@@ -18,18 +18,18 @@ public enum RepSegmenter {
     static let topTolerance = 0.01
     static let minRepSpacingSeconds = 0.8
     static let searchSeconds = 6.0
-    static let unrackedHeight = 0.03
+    static let rackTolerance = 0.03
 
     public static func reps(in signal: BarSignal, lift: Lift) -> [RepPhases] {
         switch lift {
-        case .squat, .bench: descendFirstReps(in: signal, requireUnracked: lift == .bench)
+        case .squat, .bench: descendFirstReps(in: signal, excludeRackDips: lift == .bench)
         case .deadlift: liftFirstReps(in: signal)
         }
     }
 
     // MARK: Squat and bench: down, (pause), up.
 
-    private static func descendFirstReps(in s: BarSignal, requireUnracked: Bool) -> [RepPhases] {
+    private static func descendFirstReps(in s: BarSignal, excludeRackDips: Bool) -> [RepPhases] {
         let h = s.height
         let filled = h.map { $0 ?? (h.compactMap { $0 }.max() ?? 0) }
         let bottoms = peaks(filled.map { -$0 }, minProminence: minRange, minDistance: Int(minRepSpacingSeconds * s.fps))
@@ -38,9 +38,10 @@ public enum RepSegmenter {
             let lower = order > 0 ? bottoms[order - 1] : max(0, bottom - reach)
             let upper = order + 1 < bottoms.count ? bottoms[order + 1] : min(h.count - 1, bottom + reach)
             guard let topBefore = argmax(h, lower...bottom), let topAfter = argmax(h, bottom...upper),
-                  let bottomHeight = h[bottom], let finalTop = h[topAfter], let startTop = h[topBefore],
+                  let bottomHeight = h[bottom], let finalTop = h[topAfter],
                   !h[topBefore...topAfter].contains(where: { $0 == nil }) else { return nil }
-            if requireUnracked, startTop < unrackedHeight || finalTop < unrackedHeight { return nil }
+            // The recording starts with the bar in the rack, so a dip back to that height is a rerack, not a rep.
+            if excludeRackDips, abs(bottomHeight) < rackTolerance { return nil }
 
             var pauseStart = bottom
             while pauseStart > topBefore, (h[pauseStart - 1] ?? .infinity) - bottomHeight < pauseTolerance { pauseStart -= 1 }

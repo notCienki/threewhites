@@ -30,6 +30,24 @@ import Testing
         #expect((signal.height[rep.end] ?? 0) > (signal.height[rep.turn] ?? 0) + 0.39)
     }
 
+    @Test func benchWithHooksAboveLockoutStillCounts() {
+        var p = HeightProfile()
+        p.hold(1)
+        p.move(to: -0.05, in: 0.5)
+        p.hold(0.5)
+        p.move(to: -0.46, in: 0.9)
+        p.hold(0.5)
+        p.move(to: -0.05, in: 1.0)
+        p.hold(0.6)
+        p.move(to: 0, in: 0.5)
+        p.hold(1)
+        #expect(RepSegmenter.reps(in: p.signal, lift: .bench).count == 1)
+    }
+
+    @Test func rerackBetweenSetsIsNotARep() {
+        #expect(RepSegmenter.reps(in: twoSetsSignal(restSeconds: 2), lift: .bench).count == 5)
+    }
+
     @Test func smallMovementsAreNotReps() {
         #expect(RepSegmenter.reps(in: syntheticBenchSet(reps: 2, rom: 0.1, pause: 0.3), lift: .bench).isEmpty)
     }
