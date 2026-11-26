@@ -25,7 +25,7 @@ public enum TechniqueInsights {
         }
         if analysis.reps.count > 1, analysis.metrics.pathSpreadMeters >= scatteredPath {
             sentences.append(String(localized: "Tor gryfu rozjeżdżał się między powtórzeniami (rozrzut \(TWFormat.centimeters(analysis.metrics.pathSpreadMeters))).",
-                                    bundle: .module))
+                                    bundle: CoreStrings.bundle))
         }
         return sentences
     }
@@ -37,8 +37,8 @@ public enum TechniqueInsights {
         guard abs(now - usual) >= stickingDifference else { return nil }
         let (current, typical) = (TWFormat.centimeters(now), TWFormat.centimeters(usual))
         return now > usual
-            ? String(localized: "Zacięcie wyżej niż zwykle: \(current) nad dołem (zwykle \(typical)).", bundle: .module)
-            : String(localized: "Zacięcie niżej niż zwykle: \(current) nad dołem (zwykle \(typical)).", bundle: .module)
+            ? String(localized: "Zacięcie wyżej niż zwykle: \(current) nad dołem (zwykle \(typical)).", bundle: CoreStrings.bundle)
+            : String(localized: "Zacięcie niżej niż zwykle: \(current) nad dołem (zwykle \(typical)).", bundle: CoreStrings.bundle)
     }
 
     private static func drift(_ analysis: SetAnalysis, _ earlier: [LiftSet]) -> String? {
@@ -47,8 +47,8 @@ public enum TechniqueInsights {
         guard abs(now - usual) >= driftDifference else { return nil }
         let (current, typical) = (TWFormat.centimeters(now), TWFormat.centimeters(usual))
         return now > usual
-            ? String(localized: "Gryf jechał w poziomie więcej niż zwykle: \(current) (zwykle \(typical)).", bundle: .module)
-            : String(localized: "Gryf jechał w poziomie mniej niż zwykle: \(current) (zwykle \(typical)).", bundle: .module)
+            ? String(localized: "Gryf jechał w poziomie więcej niż zwykle: \(current) (zwykle \(typical)).", bundle: CoreStrings.bundle)
+            : String(localized: "Gryf jechał w poziomie mniej niż zwykle: \(current) (zwykle \(typical)).", bundle: CoreStrings.bundle)
     }
 
     private static func velocity(_ set: LiftSet, _ analysis: SetAnalysis, _ earlier: [LiftSet]) -> String? {
@@ -60,8 +60,8 @@ public enum TechniqueInsights {
         guard abs(now - usual) >= velocityDifference else { return nil }
         let (current, typical) = (TWFormat.velocity(now), TWFormat.velocity(usual))
         return now > usual
-            ? String(localized: "Szybciej niż zwykle przy tym ciężarze: \(current) (zwykle \(typical)).", bundle: .module)
-            : String(localized: "Wolniej niż zwykle przy tym ciężarze: \(current) (zwykle \(typical)).", bundle: .module)
+            ? String(localized: "Szybciej niż zwykle przy tym ciężarze: \(current) (zwykle \(typical)).", bundle: CoreStrings.bundle)
+            : String(localized: "Wolniej niż zwykle przy tym ciężarze: \(current) (zwykle \(typical)).", bundle: CoreStrings.bundle)
     }
 
     private static func stickingHeight(_ analysis: SetAnalysis) -> Double? {

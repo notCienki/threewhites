@@ -54,7 +54,7 @@ public enum RecordBook {
     }
 
     private static func plate(for entry: LiftEntry, timeZone: TimeZone) -> RecordPlate {
-        let caption = entry.meetName ?? String(localized: "Rekord", bundle: .module)
+        let caption = entry.meetName ?? String(localized: "Rekord", bundle: DesignStrings.bundle)
         return RecordPlate(
             lift: entry.lift,
             weightKg: entry.weightKg,

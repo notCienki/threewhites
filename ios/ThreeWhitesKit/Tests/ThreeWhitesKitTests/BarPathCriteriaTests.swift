@@ -2,6 +2,10 @@ import Testing
 @testable import ThreeWhitesKit
 
 @Suite struct BarPathCriteriaTests {
+    init() {
+        useSourceCopy()
+    }
+
     @Test func shortPauseFails() {
         guard case .failed(let reason) = outcome(.benchMotionlessPause, in: criteria(benchRep(pause: 0.1), lift: .bench)) else {
             Issue.record("0.1 s pause must fail"); return

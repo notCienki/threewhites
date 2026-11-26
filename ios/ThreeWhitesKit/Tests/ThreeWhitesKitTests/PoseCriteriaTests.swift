@@ -3,6 +3,10 @@ import Testing
 @testable import ThreeWhitesKit
 
 @Suite struct PoseCriteriaTests {
+    init() {
+        useSourceCopy()
+    }
+
     @Test func sideViewIsRecognised() {
         #expect(PoseCriteria.isSideView(sidePose(frame: 0)))
         #expect(!PoseCriteria.isSideView(frontPose(frame: 0)))

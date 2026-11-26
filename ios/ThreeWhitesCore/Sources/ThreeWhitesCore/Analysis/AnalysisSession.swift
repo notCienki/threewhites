@@ -23,9 +23,9 @@ public final class AnalysisSession {
 
         public var text: String {
             switch self {
-            case .videoUnavailable: String(localized: "Nagranie jest niedostępne", bundle: .module)
-            case .analysisFailed: String(localized: "Nie udało się przeanalizować nagrania", bundle: .module)
-            case .plateNotFoundAtTap: String(localized: "Nie widzę talerza w tym miejscu", bundle: .module)
+            case .videoUnavailable: String(localized: "Nagranie jest niedostępne", bundle: CoreStrings.bundle)
+            case .analysisFailed: String(localized: "Nie udało się przeanalizować nagrania", bundle: CoreStrings.bundle)
+            case .plateNotFoundAtTap: String(localized: "Nie widzę talerza w tym miejscu", bundle: CoreStrings.bundle)
             }
         }
     }

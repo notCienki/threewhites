@@ -2,6 +2,10 @@ import Testing
 @testable import ThreeWhitesKit
 
 @Suite struct FixtureTests {
+    init() {
+        useSourceCopy()
+    }
+
     @Test func fixtureLoadsWithFrameRateAndScale() {
         let trajectory = Fixture.load("bench-6739")
         #expect(trajectory.fps == 60)

@@ -57,11 +57,11 @@ public struct LightsView: View {
 
     public static func accessibilityText(for mode: LightsMode) -> String {
         switch mode {
-        case .idle: String(localized: "Trzy światła", bundle: .module)
-        case .scanning: String(localized: "Analiza nagrania", bundle: .module)
-        case .trainingDone: String(localized: "Analiza zakończona", bundle: .module)
-        case .struggling: String(localized: "Zacięcie", bundle: .module)
-        case .record: String(localized: "Nowy rekord", bundle: .module)
+        case .idle: String(localized: "Trzy światła", bundle: DesignStrings.bundle)
+        case .scanning: String(localized: "Analiza nagrania", bundle: DesignStrings.bundle)
+        case .trainingDone: String(localized: "Analiza zakończona", bundle: DesignStrings.bundle)
+        case .struggling: String(localized: "Zacięcie", bundle: DesignStrings.bundle)
+        case .record: String(localized: "Nowy rekord", bundle: DesignStrings.bundle)
         case .verdict(let states): verdictText(states)
         }
     }
@@ -70,16 +70,16 @@ public struct LightsView: View {
         let white = states.filter { $0 == .white }.count
         let red = states.filter { $0 == .red }.count
         var parts: [String] = []
-        if white > 0 { parts.append("\(numeral(white)) \(String(localized: "białe", bundle: .module))") }
-        if red > 0 { parts.append("\(numeral(red)) \(String(localized: "czerwone", bundle: .module))") }
-        return "\(String(localized: "Werdykt", bundle: .module)): \(parts.joined(separator: ", "))"
+        if white > 0 { parts.append("\(numeral(white)) \(String(localized: "białe", bundle: DesignStrings.bundle))") }
+        if red > 0 { parts.append("\(numeral(red)) \(String(localized: "czerwone", bundle: DesignStrings.bundle))") }
+        return "\(String(localized: "Werdykt", bundle: DesignStrings.bundle)): \(parts.joined(separator: ", "))"
     }
 
     private static func numeral(_ count: Int) -> String {
         switch count {
-        case 1: String(localized: "jedno", bundle: .module)
-        case 2: String(localized: "dwa", bundle: .module)
-        default: String(localized: "trzy", bundle: .module)
+        case 1: String(localized: "jedno", bundle: DesignStrings.bundle)
+        case 2: String(localized: "dwa", bundle: DesignStrings.bundle)
+        default: String(localized: "trzy", bundle: DesignStrings.bundle)
         }
     }
 

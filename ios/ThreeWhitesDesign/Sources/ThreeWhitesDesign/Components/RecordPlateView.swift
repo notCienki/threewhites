@@ -25,7 +25,7 @@ public struct RecordPlateView: View {
     public static func accessibilityText(for plate: RecordPlate) -> String {
         let set = TWFormat.set(kg: plate.weightKg, reps: plate.reps)
         let date = TWFormat.engravingDate(plate.date)
-        return "\(String(localized: "Rekord", bundle: .module)): \(plate.lift.displayName) \(set), \(date)"
+        return "\(String(localized: "Rekord", bundle: DesignStrings.bundle)): \(plate.lift.displayName) \(set), \(date)"
     }
 
     public var body: some View {

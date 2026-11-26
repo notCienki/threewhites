@@ -7,11 +7,11 @@ public enum SetupHint: Equatable, Sendable {
 
     public var text: String {
         switch self {
-        case .holdStill: String(localized: "Trzymaj telefon nieruchomo", bundle: .module)
-        case .levelPhone: String(localized: "Wypoziomuj telefon", bundle: .module)
-        case .stepBack: String(localized: "Odsuń telefon, żeby cała sylwetka była w kadrze", bundle: .module)
-        case .turnToSide: String(localized: "Ustaw telefon z boku zawodnika", bundle: .module)
-        case .ready: String(localized: "Gotowe do nagrania", bundle: .module)
+        case .holdStill: String(localized: "Trzymaj telefon nieruchomo", bundle: CoreStrings.bundle)
+        case .levelPhone: String(localized: "Wypoziomuj telefon", bundle: CoreStrings.bundle)
+        case .stepBack: String(localized: "Odsuń telefon, żeby cała sylwetka była w kadrze", bundle: CoreStrings.bundle)
+        case .turnToSide: String(localized: "Ustaw telefon z boku zawodnika", bundle: CoreStrings.bundle)
+        case .ready: String(localized: "Gotowe do nagrania", bundle: CoreStrings.bundle)
         }
     }
 }

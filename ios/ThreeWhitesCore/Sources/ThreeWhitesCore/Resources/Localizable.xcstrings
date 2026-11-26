@@ -1,6 +1,218 @@
 {
   "sourceLanguage" : "pl",
   "strings" : {
+    "%lld z %lld zaliczone" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld good"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld z %2$lld zaliczone"
+          }
+        }
+      }
+    },
+    "Bez werdyktu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No verdict"
+          }
+        }
+      }
+    },
+    "Gotowe do nagrania" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ready to record"
+          }
+        }
+      }
+    },
+    "Gryf jechał w poziomie mniej niż zwykle: %@ (zwykle %@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bar travelled sideways less than usual: %1$@ (usually %2$@)."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Gryf jechał w poziomie mniej niż zwykle: %1$@ (zwykle %2$@)."
+          }
+        }
+      }
+    },
+    "Gryf jechał w poziomie więcej niż zwykle: %@ (zwykle %@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bar travelled sideways more than usual: %1$@ (usually %2$@)."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Gryf jechał w poziomie więcej niż zwykle: %1$@ (zwykle %2$@)."
+          }
+        }
+      }
+    },
+    "Nagranie jest niedostępne" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The recording is not available"
+          }
+        }
+      }
+    },
+    "Nie udało się przeanalizować nagrania" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The recording could not be analysed"
+          }
+        }
+      }
+    },
+    "Nie widzę talerza w tym miejscu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No plate found there"
+          }
+        }
+      }
+    },
+    "Odsuń telefon, żeby cała sylwetka była w kadrze" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move the phone back so the whole lifter is in frame"
+          }
+        }
+      }
+    },
+    "Szybciej niż zwykle przy tym ciężarze: %@ (zwykle %@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faster than usual at this weight: %1$@ (usually %2$@)."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Szybciej niż zwykle przy tym ciężarze: %1$@ (zwykle %2$@)."
+          }
+        }
+      }
+    },
+    "Tor gryfu rozjeżdżał się między powtórzeniami (rozrzut %@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bar path drifted between reps (spread %@)."
+          }
+        }
+      }
+    },
+    "Trzymaj telefon nieruchomo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold the phone still"
+          }
+        }
+      }
+    },
+    "Ustaw telefon z boku zawodnika" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Place the phone to the lifter's side"
+          }
+        }
+      }
+    },
+    "Wolniej niż zwykle przy tym ciężarze: %@ (zwykle %@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slower than usual at this weight: %1$@ (usually %2$@)."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Wolniej niż zwykle przy tym ciężarze: %1$@ (zwykle %2$@)."
+          }
+        }
+      }
+    },
+    "Wypoziomuj telefon" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Level the phone"
+          }
+        }
+      }
+    },
+    "Zacięcie niżej niż zwykle: %@ nad dołem (zwykle %@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sticking point lower than usual: %1$@ above the bottom (usually %2$@)."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Zacięcie niżej niż zwykle: %1$@ nad dołem (zwykle %2$@)."
+          }
+        }
+      }
+    },
+    "Zacięcie wyżej niż zwykle: %@ nad dołem (zwykle %@)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sticking point higher than usual: %1$@ above the bottom (usually %2$@)."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Zacięcie wyżej niż zwykle: %1$@ nad dołem (zwykle %2$@)."
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }

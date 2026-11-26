@@ -18,7 +18,7 @@ public struct RepVelocityChart: View {
     }
 
     public static func accessibilityText(index: Int, mps: Double, _ thresholds: VelocityThresholds) -> String {
-        let rep = String(localized: "Powtórzenie", bundle: .module)
+        let rep = String(localized: "Powtórzenie", bundle: DesignStrings.bundle)
         return "\(rep) \(index + 1): \(TWFormat.velocity(mps)), \(zone(for: mps, thresholds).spokenName)"
     }
 
@@ -47,9 +47,9 @@ public struct RepVelocityChart: View {
 extension VelocityZone {
     var spokenName: String {
         switch self {
-        case .fast: String(localized: "szybko", bundle: .module)
-        case .heavy: String(localized: "ciężko", bundle: .module)
-        case .nearFailure: String(localized: "blisko upadku", bundle: .module)
+        case .fast: String(localized: "szybko", bundle: DesignStrings.bundle)
+        case .heavy: String(localized: "ciężko", bundle: DesignStrings.bundle)
+        case .nearFailure: String(localized: "blisko upadku", bundle: DesignStrings.bundle)
         }
     }
 }

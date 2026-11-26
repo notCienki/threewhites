@@ -73,7 +73,7 @@ struct HistoryDay: Identifiable {
     private static func title(_ day: Date, calendar: Calendar) -> String {
         if calendar.isDateInToday(day) { return String(localized: "Dziś") }
         if calendar.isDateInYesterday(day) { return String(localized: "Wczoraj") }
-        return day.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "pl_PL")))
+        return day.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale.autoupdatingCurrent))
     }
 }
 

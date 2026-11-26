@@ -4,6 +4,10 @@ import Testing
 
 @MainActor
 @Suite struct RenderTests {
+    init() {
+        useSourceCopy()
+    }
+
     @Test(arguments: [ColorScheme.light, .dark])
     func lightsRenderInBothThemes(scheme: ColorScheme) {
         let view = LightsView(mode: .verdict([.white, .white, .red]), playsHaptics: false)

@@ -47,8 +47,8 @@ public struct SetSummary: Equatable, Sendable {
     /// „2 z 3 zaliczone”; nil in training mode.
     public var headline: String? {
         guard mode == .ipf else { return nil }
-        guard judged > 0 else { return String(localized: "Bez werdyktu", bundle: .module) }
-        return String(localized: "\(passed) z \(judged) zaliczone", bundle: .module)
+        guard judged > 0 else { return String(localized: "Bez werdyktu", bundle: CoreStrings.bundle) }
+        return String(localized: "\(passed) z \(judged) zaliczone", bundle: CoreStrings.bundle)
     }
 
     private static func line(number: Int, rep: RepAnalysis, mode: AnalysisMode) -> RepLine {

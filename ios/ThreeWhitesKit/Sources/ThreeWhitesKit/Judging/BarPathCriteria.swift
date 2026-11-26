@@ -26,9 +26,9 @@ public enum BarPathCriteria {
         let seconds = Double(rep.pauseEnd - rep.pauseStart + 1) / s.fps
         let outcome: CriterionOutcome = switch seconds {
         case ..<failingPause:
-            .failed(reason: String(localized: "Pauza za krótka: \(KitFormat.seconds(seconds)) s", bundle: .module))
+            .failed(reason: String(localized: "Pauza za krótka: \(KitFormat.seconds(seconds)) s", bundle: KitStrings.bundle))
         case ..<safePause:
-            .passed(note: String(localized: "Pauza na granicy", bundle: .module))
+            .passed(note: String(localized: "Pauza na granicy", bundle: KitStrings.bundle))
         default:
             .passed(note: nil)
         }
@@ -48,14 +48,14 @@ public enum BarPathCriteria {
         }
         guard let stop else { return CriterionResult(.benchNoSinking, .passed(note: nil)) }
         let sink = KitFormat.centimeters(height(s, stop) - bottom)
-        return CriterionResult(.benchNoSinking, .failed(reason: String(localized: "Gryf zapadł się o \(sink) cm po zatrzymaniu", bundle: .module)))
+        return CriterionResult(.benchNoSinking, .failed(reason: String(localized: "Gryf zapadł się o \(sink) cm po zatrzymaniu", bundle: KitStrings.bundle)))
     }
 
     private static func downwardPress(_ rep: RepPhases, _ s: BarSignal) -> CriterionResult {
         let drop = largestDrop(s, rep.pauseEnd...rep.end)
         guard drop > maxDrop else { return CriterionResult(.benchNoDownwardPress, .passed(note: nil)) }
         let cm = KitFormat.centimeters(drop)
-        return CriterionResult(.benchNoDownwardPress, .failed(reason: String(localized: "Gryf opadł o \(cm) cm w trakcie wyciskania", bundle: .module)))
+        return CriterionResult(.benchNoDownwardPress, .failed(reason: String(localized: "Gryf opadł o \(cm) cm w trakcie wyciskania", bundle: KitStrings.bundle)))
     }
 
     /// Covers double bouncing: measured from the first arrival at the bottom, not from the deepest point.
@@ -66,7 +66,7 @@ public enum BarPathCriteria {
         let drop = largestDrop(s, firstRise...rep.end)
         guard drop > maxDrop else { return CriterionResult(.squatNoDownwardAscent, .passed(note: nil)) }
         let cm = KitFormat.centimeters(drop)
-        return CriterionResult(.squatNoDownwardAscent, .failed(reason: String(localized: "Gryf opadł o \(cm) cm podczas wstawania", bundle: .module)))
+        return CriterionResult(.squatNoDownwardAscent, .failed(reason: String(localized: "Gryf opadł o \(cm) cm podczas wstawania", bundle: KitStrings.bundle)))
     }
 
     /// Settling as the shoulders come back at the very top is allowed (IPF 4.3 (4)).
@@ -76,7 +76,7 @@ public enum BarPathCriteria {
         let drop = largestDrop(s, rep.start...rep.end) { height(s, $0) < settleFloor }
         guard drop > maxDrop else { return CriterionResult(.deadliftNoDownwardBeforeLockout, .passed(note: nil)) }
         let cm = KitFormat.centimeters(drop)
-        return CriterionResult(.deadliftNoDownwardBeforeLockout, .failed(reason: String(localized: "Gryf opadł o \(cm) cm przed wyprostem", bundle: .module)))
+        return CriterionResult(.deadliftNoDownwardBeforeLockout, .failed(reason: String(localized: "Gryf opadł o \(cm) cm przed wyprostem", bundle: KitStrings.bundle)))
     }
 
     /// Largest fall below the highest point reached so far, counting only frames accepted by `counts`.

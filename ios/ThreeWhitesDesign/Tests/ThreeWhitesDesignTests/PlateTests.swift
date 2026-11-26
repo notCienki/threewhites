@@ -6,6 +6,10 @@ import ThreeWhitesKit
 
 @MainActor
 @Suite struct PlateTests {
+    init() {
+        useSourceCopy()
+    }
+
     private let longest = "MARTWY CIĄG · 322,5 KG × 5"
 
     @Test func longestEngravingFitsArcAtReadableSize() {

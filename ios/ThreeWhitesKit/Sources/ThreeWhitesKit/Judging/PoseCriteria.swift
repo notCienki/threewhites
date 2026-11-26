@@ -57,9 +57,9 @@ public enum PoseCriteria {
                 let margin = (hip.y - knee.y) * signal.metersPerPixel
                 if margin < 0 {
                     let cm = KitFormat.centimeters(-margin)
-                    return .failed(reason: String(localized: "Za płytko o \(cm) cm", bundle: .module))
+                    return .failed(reason: String(localized: "Za płytko o \(cm) cm", bundle: KitStrings.bundle))
                 }
-                return .passed(note: margin < borderlineDepth ? String(localized: "Głębokość na granicy", bundle: .module) : nil)
+                return .passed(note: margin < borderlineDepth ? String(localized: "Głębokość na granicy", bundle: KitStrings.bundle) : nil)
             }
         }
 
@@ -70,7 +70,7 @@ public enum PoseCriteria {
                     guard let angle = p.angle(.hip, .knee, .ankle) else { return nil }
                     return angle >= lockedKneeAngle
                         ? .passed(note: nil)
-                        : .failed(reason: String(localized: "Kolana nie zablokowane", bundle: .module))
+                        : .failed(reason: String(localized: "Kolana nie zablokowane", bundle: KitStrings.bundle))
                 }
                 if case .passed = check.outcome { continue }
                 result = check
@@ -84,7 +84,7 @@ public enum PoseCriteria {
                 guard let elbow = p.point(.elbow), let shoulder = p.point(.shoulder) else { return nil }
                 return elbow.y >= shoulder.y
                     ? .passed(note: nil)
-                    : .failed(reason: String(localized: "Łokcie powyżej barków", bundle: .module))
+                    : .failed(reason: String(localized: "Łokcie powyżej barków", bundle: KitStrings.bundle))
             }
         }
 
@@ -93,7 +93,7 @@ public enum PoseCriteria {
                 guard let angle = p.angle(.shoulder, .elbow, .wrist) else { return nil }
                 return angle >= lockedElbowAngle
                     ? .passed(note: nil)
-                    : .failed(reason: String(localized: "Brak wyprostu łokci", bundle: .module))
+                    : .failed(reason: String(localized: "Brak wyprostu łokci", bundle: KitStrings.bundle))
             }
         }
 
@@ -101,7 +101,7 @@ public enum PoseCriteria {
             judged(.deadliftShouldersBack, at: lockout) { p in
                 guard let shoulder = p.point(.shoulder), let facing = p.facing, let barPoint = bar(lockout) else { return nil }
                 return (shoulder.x - barPoint.x) * facing > 0
-                    ? .failed(reason: String(localized: "Barki przed gryfem", bundle: .module))
+                    ? .failed(reason: String(localized: "Barki przed gryfem", bundle: KitStrings.bundle))
                     : .passed(note: nil)
             }
         }
@@ -120,7 +120,7 @@ public enum PoseCriteria {
                     .compactMap { $0.angle(.hip, .knee, .ankle) }
                 guard angles.count >= 2, let first = angles.first, let lowest = angles.min() else { return nil }
                 return first - lowest >= hitchKneeDrop
-                    ? .failed(reason: String(localized: "Gryf podparty na udach", bundle: .module))
+                    ? .failed(reason: String(localized: "Gryf podparty na udach", bundle: KitStrings.bundle))
                     : .passed(note: nil)
             }
         }
@@ -146,13 +146,13 @@ public enum PoseCriteria {
             let tolerance = max(3, Int(0.1 * signal.fps))
             guard let pose = poses.filter({ abs($0.frameIndex - frame) <= tolerance })
                 .min(by: { abs($0.frameIndex - frame) < abs($1.frameIndex - frame) }) else {
-                return CriterionResult(criterion, .notAssessed(reason: String(localized: "Nie widać sylwetki", bundle: .module)))
+                return CriterionResult(criterion, .notAssessed(reason: String(localized: "Nie widać sylwetki", bundle: KitStrings.bundle)))
             }
             guard isSideView(pose) else {
-                return CriterionResult(criterion, .notAssessed(reason: String(localized: "Kamera nie z boku", bundle: .module)))
+                return CriterionResult(criterion, .notAssessed(reason: String(localized: "Kamera nie z boku", bundle: KitStrings.bundle)))
             }
             guard let outcome = assess(pose) else {
-                return CriterionResult(criterion, .notAssessed(reason: String(localized: "Nie widać sylwetki", bundle: .module)))
+                return CriterionResult(criterion, .notAssessed(reason: String(localized: "Nie widać sylwetki", bundle: KitStrings.bundle)))
             }
             return CriterionResult(criterion, outcome)
         }

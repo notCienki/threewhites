@@ -2,58 +2,242 @@
   "sourceLanguage" : "pl",
   "strings" : {
     "Barki przed gryfem" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shoulders in front of the bar"
+          }
+        }
+      }
     },
     "Brak wyprostu łokci" : {
-      "extractionState" : "manual"
-    },
-    "Gryf opadł o %@ cm podczas wstawania" : {
-      "extractionState" : "manual"
-    },
-    "Gryf opadł o %@ cm przed wyprostem" : {
-      "extractionState" : "manual"
-    },
-    "Gryf opadł o %@ cm w trakcie wyciskania" : {
-      "extractionState" : "manual"
-    },
-    "Gryf podparty na udach" : {
-      "extractionState" : "manual"
-    },
-    "Gryf zapadł się o %@ cm po zatrzymaniu" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elbows not locked"
+          }
+        }
+      }
     },
     "Głębokość na granicy" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borderline depth"
+          }
+        }
+      }
+    },
+    "Gryf opadł o %@ cm podczas wstawania" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bar dropped %@ cm on the way up"
+          }
+        }
+      }
+    },
+    "Gryf opadł o %@ cm przed wyprostem" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bar dropped %@ cm before lockout"
+          }
+        }
+      }
+    },
+    "Gryf opadł o %@ cm w trakcie wyciskania" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bar dropped %@ cm during the press"
+          }
+        }
+      }
+    },
+    "Gryf podparty na udach" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bar rested on the thighs"
+          }
+        }
+      }
+    },
+    "Gryf zapadł się o %@ cm po zatrzymaniu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bar sank %@ cm after the stop"
+          }
+        }
+      }
     },
     "Kamera nie z boku" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera not from the side"
+          }
+        }
+      }
     },
     "Kolana nie zablokowane" : {
-      "extractionState" : "manual"
-    },
-    "Martwy ciąg" : {
-      "extractionState" : "manual"
-    },
-    "Nie widać sylwetki" : {
-      "extractionState" : "manual"
-    },
-    "Pauza na granicy" : {
-      "extractionState" : "manual"
-    },
-    "Pauza za krótka: %@ s" : {
-      "extractionState" : "manual"
-    },
-    "Przysiad" : {
-      "extractionState" : "manual"
-    },
-    "Wyciskanie" : {
-      "extractionState" : "manual"
-    },
-    "Za płytko o %@ cm" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Knees not locked"
+          }
+        }
+      }
     },
     "Łokcie powyżej barków" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elbows above the shoulders"
+          }
+        }
+      }
+    },
+    "Martwy ciąg" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deadlift"
+          }
+        }
+      }
+    },
+    "Nie widać sylwetki" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lifter not visible"
+          }
+        }
+      }
+    },
+    "Nie znaleziono powtórzeń" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No reps found"
+          }
+        }
+      }
+    },
+    "Pauza na granicy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borderline pause"
+          }
+        }
+      }
+    },
+    "Pauza za krótka: %@ s" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause too short: %@ s"
+          }
+        }
+      }
+    },
+    "Pominięto ruch z zasłoniętym talerzem" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skipped movement with the plate hidden"
+          }
+        }
+      }
+    },
+    "Przysiad" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Squat"
+          }
+        }
+      }
+    },
+    "Skala poprawiona na podstawie zakresu ruchu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scale corrected from your range of motion"
+          }
+        }
+      }
+    },
+    "Talerz zgubiony zaraz po stuknięciu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plate lost right after the tap"
+          }
+        }
+      }
+    },
+    "Wyciskanie" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bench press"
+          }
+        }
+      }
+    },
+    "Za płytko o %@ cm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ cm too high"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

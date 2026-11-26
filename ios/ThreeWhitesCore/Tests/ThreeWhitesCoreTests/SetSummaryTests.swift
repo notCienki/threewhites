@@ -4,6 +4,10 @@ import ThreeWhitesKit
 @testable import ThreeWhitesCore
 
 @Suite struct SetSummaryTests {
+    init() {
+        useSourceCopy()
+    }
+
     private func summary(_ verdicts: [RepVerdict?], mode: AnalysisMode = .ipf) -> SetSummary {
         SetSummary(sampleSet(velocities: Array([0.45, 0.4, 0.33].prefix(verdicts.count)), verdicts: verdicts), mode: mode)
     }

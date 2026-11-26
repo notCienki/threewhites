@@ -4,6 +4,10 @@ import Testing
 
 @MainActor
 @Suite struct ComponentTests {
+    init() {
+        useSourceCopy()
+    }
+
     @Test func metricRowStacksFromFirstAccessibilitySize() {
         #expect(MetricRow.usesVerticalLayout(.large) == false)
         #expect(MetricRow.usesVerticalLayout(.xxxLarge) == false)

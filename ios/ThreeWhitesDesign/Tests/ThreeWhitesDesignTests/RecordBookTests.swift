@@ -5,6 +5,10 @@ import ThreeWhitesKit
 @testable import ThreeWhitesDesign
 
 @Suite struct RecordBookTests {
+    init() {
+        useSourceCopy()
+    }
+
     private let warsaw = TimeZone(identifier: "Europe/Warsaw")!
 
     private func entry(_ lift: Lift, _ kg: Double, _ reps: Int, _ day: String, meet: String? = nil) -> LiftEntry {

@@ -11,10 +11,10 @@ public enum AnalysisNote: String, Codable, Sendable {
 
     public var text: String {
         switch self {
-        case .scaleAdjusted: String(localized: "Skala poprawiona na podstawie zakresu ruchu", bundle: .module)
-        case .occludedMovementSkipped: String(localized: "Pominięto ruch z zasłoniętym talerzem", bundle: .module)
-        case .noRepsFound: String(localized: "Nie znaleziono powtórzeń", bundle: .module)
-        case .seedLost: String(localized: "Talerz zgubiony zaraz po stuknięciu", bundle: .module)
+        case .scaleAdjusted: String(localized: "Skala poprawiona na podstawie zakresu ruchu", bundle: KitStrings.bundle)
+        case .occludedMovementSkipped: String(localized: "Pominięto ruch z zasłoniętym talerzem", bundle: KitStrings.bundle)
+        case .noRepsFound: String(localized: "Nie znaleziono powtórzeń", bundle: KitStrings.bundle)
+        case .seedLost: String(localized: "Talerz zgubiony zaraz po stuknięciu", bundle: KitStrings.bundle)
         }
     }
 }

@@ -62,6 +62,6 @@ struct WeightSheet: View {
     }
 
     private func format(_ kg: Double) -> String {
-        kg.formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "pl_PL")))
+        kg.formatted(.number.precision(.fractionLength(0...2)).locale(Locale.autoupdatingCurrent))
     }
 }

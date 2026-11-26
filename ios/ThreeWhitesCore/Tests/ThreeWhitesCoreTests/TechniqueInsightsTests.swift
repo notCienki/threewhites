@@ -6,6 +6,10 @@ import ThreeWhitesKit
 
 @MainActor
 @Suite struct TechniqueInsightsTests {
+    init() {
+        useSourceCopy()
+    }
+
     /// Three earlier sets at 120 kg: sticking 12 cm above the bottom, 5 cm sideways, first rep 0.41 m/s.
     private func history(_ context: ModelContext, count: Int = 3) -> [LiftSet] {
         (0..<count).map { index in

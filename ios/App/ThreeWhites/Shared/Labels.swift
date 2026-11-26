@@ -17,10 +17,10 @@ enum DayText {
         if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) {
             return String(localized: "wczoraj")
         }
-        let polish = Locale(identifier: "pl_PL")
+        let locale = Locale.autoupdatingCurrent
         if let days = calendar.dateComponents([.day], from: date, to: now).day, days < 7 {
-            return date.formatted(.dateTime.weekday(.abbreviated).locale(polish))
+            return date.formatted(.dateTime.weekday(.abbreviated).locale(locale))
         }
-        return date.formatted(.dateTime.day().month(.abbreviated).locale(polish))
+        return date.formatted(.dateTime.day().month(.abbreviated).locale(locale))
     }
 }
