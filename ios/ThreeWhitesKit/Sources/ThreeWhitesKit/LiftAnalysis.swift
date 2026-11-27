@@ -132,6 +132,10 @@ public actor LiftAnalyzer {
             plate = seed
         } else {
             switch try await detectPlate(reader) {
+            // Side-on, the deadlift plate stands on the floor against the legs and its outline is lost in them:
+            // what detection finds is a knee or a stored plate, so the lifter points at it once instead.
+            case .found(let found, _) where options.lift == .deadlift:
+                return .needsPlateTap(frameIndex: found.frameIndex, image: try await reader.color(at: found.frameIndex))
             case .found(let found, _): plate = found
             case .needsTap(let frameIndex): return .needsPlateTap(frameIndex: frameIndex, image: try await reader.color(at: frameIndex))
             }

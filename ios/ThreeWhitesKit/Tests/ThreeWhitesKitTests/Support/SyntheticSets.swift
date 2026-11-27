@@ -27,6 +27,12 @@ struct HeightProfile {
         }
     }
 
+    /// The bar resting where it is, with the few millimetres of jitter a real track has.
+    mutating func rest(_ seconds: Double, jitter: Double = 0.004) {
+        let level = current
+        heights += (0..<Int(seconds * fps)).map { level + jitter * sin(Double($0) * 2.1) * cos(Double($0) * 0.7) }
+    }
+
     /// Constant-speed move to `target`.
     mutating func glide(to target: Double, in seconds: Double) {
         let from = current
@@ -73,6 +79,27 @@ func syntheticDeadliftSet(reps: Int, rom: Double) -> BarSignal {
         p.hold(0.6)
         p.move(to: 0, in: 0.8)
         p.hold(1.2)
+    }
+    return p.signal
+}
+
+/// Deadlift reps pulled in `pull` seconds, each from a rest on the floor; `bump` adds a short pick-up after the set.
+func syntheticDeadliftsFromRest(reps: Int, rom: Double, pull: Double, bump: Double? = nil) -> BarSignal {
+    var p = HeightProfile()
+    p.rest(2)
+    for _ in 0..<reps {
+        p.move(to: rom, in: pull)
+        p.hold(0.8)
+        // Dropped to the floor: the plates squash and bounce a few centimetres below where the bar then rests.
+        p.move(to: -0.03, in: 0.5)
+        p.move(to: 0.025, in: 0.15)
+        p.rest(4)
+        p.move(to: 0, in: 0.3)
+    }
+    if let bump {
+        p.move(to: bump, in: 0.3)
+        p.move(to: 0, in: 0.3)
+        p.rest(2)
     }
     return p.signal
 }

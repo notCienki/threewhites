@@ -24,6 +24,21 @@ import Testing
         #expect(found.allSatisfy { $0.start < $0.turn && $0.turn <= $0.end })
     }
 
+    /// Between deadlift reps the bar rests on the floor; the rep is the pull, not the rest before it.
+    @Test func deadliftRepStartsAtLiftOff() {
+        let signal = syntheticDeadliftsFromRest(reps: 3, rom: 0.6, pull: 1.0)
+        let metrics = RepSegmenter.reps(in: signal, lift: .deadlift).map { RepMetrics.measure($0, in: signal, lift: .deadlift) }
+        #expect(metrics.count == 3)
+        #expect(metrics.allSatisfy { $0.concentricSeconds < 1.2 })
+        #expect(metrics.allSatisfy { abs($0.meanVelocity - 0.6) < 0.12 })
+    }
+
+    /// Every deadlift goes from the floor to lockout; a short pick-up after the set is not a rep.
+    @Test func shortPickUpIsNotADeadliftRep() {
+        let signal = syntheticDeadliftsFromRest(reps: 2, rom: 0.6, pull: 1.0, bump: 0.17)
+        #expect(RepSegmenter.reps(in: signal, lift: .deadlift).count == 2)
+    }
+
     @Test func grindingRepEndsAtTheTopNotAtTheSlowdown() {
         let signal = syntheticBenchSet(reps: 1, rom: 0.41, pause: 0.1, stallAtFraction: 0.33)
         let rep = RepSegmenter.reps(in: signal, lift: .bench)[0]
