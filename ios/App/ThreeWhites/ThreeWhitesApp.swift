@@ -33,6 +33,8 @@ struct LaunchOptions {
     let analyse: URL?
     let openLatest: Bool
     let sampleDraft: Bool
+    /// Debug builds only: where the plate tap screen is tapped by itself (analysis pixels, "x,y"), for demos on the simulator.
+    let tapPlate: CGPoint?
 
     init(defaults: UserDefaults = .standard) {
         sampleData = defaults.bool(forKey: "sampleData")
@@ -40,10 +42,15 @@ struct LaunchOptions {
         analyse = defaults.string(forKey: "analyse").map { URL(fileURLWithPath: $0) }
         openLatest = defaults.bool(forKey: "openLatest")
         sampleDraft = defaults.bool(forKey: "sampleDraft")
+        tapPlate = defaults.string(forKey: "tapPlate").flatMap { text in
+            let parts = text.split(separator: ",").compactMap { Double($0) }
+            return parts.count == 2 ? CGPoint(x: parts[0], y: parts[1]) : nil
+        }
         #else
         analyse = nil
         openLatest = false
         sampleDraft = false
+        tapPlate = nil
         #endif
         colorScheme = switch defaults.string(forKey: "theme") {
         case "dark": .dark

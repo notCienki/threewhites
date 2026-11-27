@@ -73,6 +73,9 @@ struct PlateTapView: View {
             .frame(minHeight: 50)
         }
         .padding(16)
+        #if DEBUG
+        .task { await tapByItself() }
+        #endif
         .sensoryFeedback(.selection, trigger: center)
     }
 
@@ -96,6 +99,18 @@ struct PlateTapView: View {
             isFitting = false
         }
     }
+
+    #if DEBUG
+    /// `-tapPlate x,y`: taps and confirms as a finger would, for demos on the simulator.
+    private func tapByItself() async {
+        guard let point = LaunchOptions().tapPlate else { return }
+        try? await Task.sleep(for: .seconds(2))
+        place(at: point)
+        while isFitting { try? await Task.sleep(for: .milliseconds(100)) }
+        try? await Task.sleep(for: .seconds(2))
+        confirm()
+    }
+    #endif
 
     private func confirm() {
         guard let center else { return }
