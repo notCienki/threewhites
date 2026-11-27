@@ -57,7 +57,7 @@ enum SyntheticFrames {
         return GrayFrame(index: index, time: Double(index) / fps, width: width, height: height, pixels: pixels)
     }
 
-    static func drawPlate(_ context: CGContext, center: CGPoint, radius: Double, shade: Double) {
+    static func drawPlate(_ context: CGContext, center: CGPoint, radius: Double, shade: Double, turn: Double = 0, lettering: Bool = false) {
         func circle(_ r: Double, gray: Double) {
             context.setFillColor(gray: gray * shade, alpha: 1)
             context.fillEllipse(in: CGRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r))
@@ -68,9 +68,17 @@ enum SyntheticFrames {
         circle(radius * 0.12, gray: 0.1)
         context.setFillColor(gray: 0.3 * shade, alpha: 1)
         for k in 0..<6 {
-            let angle = Double(k) * .pi / 3 + 0.4
+            let angle = Double(k) * .pi / 3 + 0.4 + turn
             let spot = CGPoint(x: center.x + 0.6 * radius * cos(angle), y: center.y + 0.6 * radius * sin(angle))
             context.fillEllipse(in: CGRect(x: spot.x - 4 - Double(k), y: spot.y - 3, width: 8 + Double(k), height: 6))
+        }
+        // Lettering that is not symmetric, so a turning plate looks different from frame to frame.
+        guard lettering else { return }
+        context.setFillColor(gray: 0.02, alpha: 1)
+        for k in 0..<7 {
+            let angle = Double(k) * 0.3 + turn
+            let spot = CGPoint(x: center.x + 0.68 * radius * cos(angle), y: center.y + 0.68 * radius * sin(angle))
+            context.fill(CGRect(x: spot.x - 0.12 * radius, y: spot.y - 0.12 * radius, width: 0.24 * radius, height: 0.24 * radius))
         }
     }
 }
@@ -145,5 +153,36 @@ extension SyntheticFrames {
         context.scaleBy(x: 1, y: -1)
         for plate in plates { drawPlate(context, center: plate.center, radius: plate.radius, shade: 1) }
         return GrayFrame(index: 0, time: 0, width: width, height: height, pixels: pixels)
+    }
+}
+
+extension SyntheticFrames {
+    /// A deadlift pull: the plate rises fast and the bar rolls, turning the plate by `turns` of a full turn.
+    static func spinningDisk(radius: Double = 85, fps: Double = 30, seconds: Double = 1, rise: Double = 480,
+                             turns: Double = 0.3) -> (frames: [GrayFrame], truth: [CGPoint]) {
+        let count = Int(fps * seconds)
+        let truth = (0..<count).map { CGPoint(x: 270, y: 800 - rise * Double($0) / Double(count - 1)) }
+        let frames = (0..<count).map { index -> GrayFrame in
+            var pixels = [UInt8](repeating: 40, count: width * height)
+            let context = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+            context.translateBy(x: 0, y: CGFloat(height))
+            context.scaleBy(x: 1, y: -1)
+            // A bright platform below, the lifter's legs behind the bar above it.
+            context.setFillColor(gray: 0.85, alpha: 1)
+            context.fill(CGRect(x: 0, y: 720, width: width, height: height - 720))
+            context.setFillColor(gray: 0.45, alpha: 1)
+            context.fill(CGRect(x: 120, y: 150, width: 110, height: 570))
+            // A long indoor shutter smears the plate along its motion.
+            let step = rise / Double(count - 1)
+            let turn = 2 * .pi * turns * Double(index) / Double(count - 1)
+            for shift in [-0.5, 0.5, -0.25, 0.25, 0] {
+                context.setAlpha(shift == 0 ? 1 : 0.35)
+                drawPlate(context, center: CGPoint(x: truth[index].x, y: truth[index].y + step * shift), radius: radius,
+                          shade: 1, turn: turn, lettering: true)
+            }
+            return GrayFrame(index: index, time: Double(index) / fps, width: width, height: height, pixels: pixels)
+        }
+        return (frames, truth)
     }
 }

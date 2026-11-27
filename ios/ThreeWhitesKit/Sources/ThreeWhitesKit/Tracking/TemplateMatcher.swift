@@ -1,3 +1,4 @@
+import CoreGraphics
 import Accelerate
 import Foundation
 
@@ -47,6 +48,36 @@ struct GrayPatch {
         vDSP_vintb(values, 1, other.values, 1, [weight], &result, 1, vDSP_Length(values.count))
         return GrayPatch(width: width, height: height, values: result)
     }
+
+    /// Weights that count every pixel.
+    var everyPixel: GrayPatch { GrayPatch(width: width, height: height, values: [Float](repeating: 1, count: values.count)) }
+
+    /// The patch as it looks averaged over every rotation about `center`, with weights that keep only the disk of `radius`.
+    /// A plate turning on the bar keeps this appearance, while its lettering does not.
+    func radiallyAveraged(center: CGPoint, radius: Double) -> (template: GrayPatch, weights: GrayPatch) {
+        let bins = Int((hypot(Double(width), Double(height)) / 2).rounded(.up)) + 2
+        var sums = [Double](repeating: 0, count: bins), counts = [Double](repeating: 0, count: bins)
+        var distances = [Double](repeating: 0, count: width * height)
+        for y in 0..<height {
+            for x in 0..<width {
+                let distance = min(Double(bins - 2), hypot(Double(x) + 0.5 - center.x, Double(y) + 0.5 - center.y))
+                distances[y * width + x] = distance
+                let lower = Int(distance), share = distance - Double(lower)
+                let value = Double(values[y * width + x])
+                sums[lower] += value * (1 - share)
+                counts[lower] += 1 - share
+                sums[lower + 1] += value * share
+                counts[lower + 1] += share
+            }
+        }
+        let profile = zip(sums, counts).map { $1 > 0 ? Float($0 / $1) : 0 }
+        func averaged(at distance: Double) -> Float {
+            let lower = Int(distance), share = Float(distance - Double(lower))
+            return profile[lower] * (1 - share) + profile[lower + 1] * share
+        }
+        return (GrayPatch(width: width, height: height, values: distances.map(averaged)),
+                GrayPatch(width: width, height: height, values: distances.map { $0 <= radius ? 1 : 0 }))
+    }
 }
 
 /// Normalised cross-correlation of a template over every placement inside a search window.
@@ -76,68 +107,60 @@ enum TemplateMatcher {
         }
     }
 
-    static func scoreMap(template: GrayPatch, in window: GrayPatch) -> ScoreMap? {
+    /// Normalised cross-correlation counting each template pixel by its weight (0 leaves it out).
+    static func scoreMap(template: GrayPatch, weights: GrayPatch, in window: GrayPatch) -> ScoreMap? {
         let outW = window.width - template.width + 1
         let outH = window.height - template.height + 1
-        guard outW > 0, outH > 0 else { return nil }
-        let n = Float(template.width * template.height)
-        var mean: Float = 0
-        vDSP_meanv(template.values, 1, &mean, vDSP_Length(template.values.count))
-        var centered = [Float](repeating: 0, count: template.values.count)
-        vDSP_vsadd(template.values, 1, [-mean], &centered, 1, vDSP_Length(centered.count))
-        var templateNorm: Float = 0
-        vDSP_svesq(centered, 1, &templateNorm, vDSP_Length(centered.count))
-        templateNorm = sqrt(templateNorm)
+        guard outW > 0, outH > 0, weights.width == template.width, weights.height == template.height else { return nil }
+        let count = template.values.count
+        var weightSum: Float = 0
+        vDSP_sve(weights.values, 1, &weightSum, vDSP_Length(count))
+        guard weightSum > 0 else { return nil }
+        var weighted = [Float](repeating: 0, count: count)
+        vDSP_vmul(template.values, 1, weights.values, 1, &weighted, 1, vDSP_Length(count))
+        var weightedSum: Float = 0
+        vDSP_sve(weighted, 1, &weightedSum, vDSP_Length(count))
+        var centered = [Float](repeating: 0, count: count)
+        vDSP_vsadd(template.values, 1, [-weightedSum / weightSum], &centered, 1, vDSP_Length(count))
+        vDSP_vmul(centered, 1, weights.values, 1, &centered, 1, vDSP_Length(count))
+        var deviation = [Float](repeating: 0, count: count)
+        vDSP_vsadd(template.values, 1, [-weightedSum / weightSum], &deviation, 1, vDSP_Length(count))
+        var templateEnergy: Float = 0
+        vDSP_dotpr(centered, 1, deviation, 1, &templateEnergy, vDSP_Length(count))
+        guard templateEnergy > 1e-6 else { return nil }
 
-        var numerator = [Float](repeating: 0, count: outW * outH)
-        var rowResult = [Float](repeating: 0, count: outW)
-        for outY in 0..<outH {
-            for row in 0..<template.height {
-                window.values.withUnsafeBufferPointer { w in
-                    centered.withUnsafeBufferPointer { t in
-                        vDSP_conv(w.baseAddress! + (outY + row) * window.width, 1,
-                                  t.baseAddress! + row * template.width, 1,
-                                  &rowResult, 1, vDSP_Length(outW), vDSP_Length(template.width))
-                    }
-                }
-                numerator.withUnsafeMutableBufferPointer { out in
-                    vDSP_vadd(out.baseAddress! + outY * outW, 1, rowResult, 1, out.baseAddress! + outY * outW, 1, vDSP_Length(outW))
-                }
-            }
-        }
-
-        let (sums, squares) = integralImages(window)
-        let stride = window.width + 1
-        func boxSum(_ table: [Double], _ x: Int, _ y: Int) -> Double {
-            let x2 = x + template.width, y2 = y + template.height
-            return table[y2 * stride + x2] - table[y * stride + x2] - table[y2 * stride + x] + table[y * stride + x]
-        }
+        var squaredWindow = [Float](repeating: 0, count: window.values.count)
+        vDSP_vsq(window.values, 1, &squaredWindow, 1, vDSP_Length(window.values.count))
+        let numerator = correlate(window.values, width: window.width, with: centered, template, outW, outH)
+        let sums = correlate(window.values, width: window.width, with: weights.values, template, outW, outH)
+        let squares = correlate(squaredWindow, width: window.width, with: weights.values, template, outW, outH)
         var scores = [Float](repeating: 0, count: outW * outH)
-        for y in 0..<outH {
-            for x in 0..<outW {
-                let sum = boxSum(sums, x, y)
-                let variance = boxSum(squares, x, y) - sum * sum / Double(n)
-                let denominator = sqrt(max(variance, 0)) * Double(templateNorm)
-                scores[y * outW + x] = denominator > 1e-6 ? Float(Double(numerator[y * outW + x]) / denominator) : 0
-            }
+        for index in scores.indices {
+            let variance = squares[index] - sums[index] * sums[index] / weightSum
+            let denominator = sqrt(max(variance, 0) * templateEnergy)
+            scores[index] = denominator > 1e-6 ? numerator[index] / denominator : 0
         }
         return ScoreMap(width: outW, height: outH, scores: scores)
     }
 
-    private static func integralImages(_ patch: GrayPatch) -> (sums: [Double], squares: [Double]) {
-        let stride = patch.width + 1
-        var sums = [Double](repeating: 0, count: stride * (patch.height + 1))
-        var squares = sums
-        for y in 0..<patch.height {
-            var rowSum = 0.0, rowSquares = 0.0
-            for x in 0..<patch.width {
-                let v = Double(patch.values[y * patch.width + x])
-                rowSum += v
-                rowSquares += v * v
-                sums[(y + 1) * stride + x + 1] = sums[y * stride + x + 1] + rowSum
-                squares[(y + 1) * stride + x + 1] = squares[y * stride + x + 1] + rowSquares
+    /// Plain correlation of `kernel` (shaped like `shape`) over every placement in the image.
+    private static func correlate(_ image: [Float], width: Int, with kernel: [Float], _ shape: GrayPatch,
+                                  _ outW: Int, _ outH: Int) -> [Float] {
+        var result = [Float](repeating: 0, count: outW * outH)
+        var row = [Float](repeating: 0, count: outW)
+        image.withUnsafeBufferPointer { w in
+            kernel.withUnsafeBufferPointer { k in
+                for outY in 0..<outH {
+                    for line in 0..<shape.height {
+                        vDSP_conv(w.baseAddress! + (outY + line) * width, 1, k.baseAddress! + line * shape.width, 1,
+                                  &row, 1, vDSP_Length(outW), vDSP_Length(shape.width))
+                        result.withUnsafeMutableBufferPointer { out in
+                            vDSP_vadd(out.baseAddress! + outY * outW, 1, row, 1, out.baseAddress! + outY * outW, 1, vDSP_Length(outW))
+                        }
+                    }
+                }
             }
         }
-        return (sums, squares)
+        return result
     }
 }
