@@ -15,9 +15,9 @@ struct TrainingView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 14) {
-                    ForEach(model.drafts()) { draft in
-                        DraftRow(set: draft) { model.open([draft], from: ZoomID.set(draft.id)) }
-                            .resultZoomSource(ZoomID.set(draft.id))
+                    let drafts = model.drafts()
+                    if !drafts.isEmpty {
+                        DraftsCard(drafts: drafts) { model.open([$0], from: ZoomID.set($0.id)) }
                     }
                     NewSetCard(onRecord: { model.isCameraOpen = true }, onImport: { isPickingVideo = true })
                         .matchedTransitionSource(id: "camera", in: transition)
@@ -41,23 +41,39 @@ struct TrainingView: View {
     }
 }
 
-private struct DraftRow: View {
-    let set: LiftSet
-    let action: () -> Void
+/// Sets analysed but not saved yet, one row each, so they never push the record button out of sight.
+private struct DraftsCard: View {
+    let drafts: [LiftSet]
+    let open: (LiftSet) -> Void
 
     var body: some View {
-        Button(action: action) {
-            TWCard {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        TWLabel("Niezapisana seria")
-                        Text(set.lift.displayName).twText(.body)
+        TWCard {
+            VStack(alignment: .leading, spacing: 4) {
+                TWLabel("Niezapisane")
+                VStack(spacing: 0) {
+                    ForEach(Array(drafts.enumerated()), id: \.element.id) { index, draft in
+                        if index > 0 { Divider().overlay(Color.tw(.line)) }
+                        Button { open(draft) } label: {
+                            HStack(spacing: 8) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(draft.lift.displayName).twText(.body).foregroundStyle(Color.tw(.text))
+                                    Text("\(DayText.short(draft.date)), \(draft.date.formatted(date: .omitted, time: .shortened))")
+                                        .twText(.caption).foregroundStyle(Color.tw(.textSecondary))
+                                }
+                                Spacer(minLength: 8)
+                                Text("\(draft.detectedReps) powt.").twText(.metricValue).foregroundStyle(Color.tw(.text))
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                                    .foregroundStyle(Color.tw(.textSecondary))
+                            }
+                            .frame(minHeight: 44)
+                            .padding(.vertical, 4)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .resultZoomSource(ZoomID.set(draft.id))
                     }
-                    Spacer()
-                    Image(systemName: "chevron.right").foregroundStyle(Color.tw(.textSecondary))
                 }
             }
         }
-        .buttonStyle(.plain)
     }
 }

@@ -32,7 +32,7 @@ struct RecordingCard: View {
 
     var body: some View {
         ZStack {
-            Color.black
+            missing == nil ? Color.black : Color.tw(.surface)
             if let player {
                 PlayerLayer(player: player)
                 TimelineView(.animation(paused: !isPlaying)) { _ in
@@ -46,14 +46,10 @@ struct RecordingCard: View {
                 }
                 .allowsHitTesting(false)
                 .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: overlay)
-                if !isPlaying {
-                    Image(systemName: "play.fill").font(.title2).foregroundStyle(.white)
-                        .padding(14).glassEffect(.regular, in: .circle)
-                }
             } else if let missing {
                 Label(missing == .missingFromGallery ? "Nagranie usunięte z galerii" : "Nagranie niedostępne",
                       systemImage: "film.stack")
-                    .twText(.caption).foregroundStyle(.white.opacity(0.7))
+                    .twText(.caption).foregroundStyle(Color.tw(.textSecondary))
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 12)
@@ -63,7 +59,19 @@ struct RecordingCard: View {
         }
         .aspectRatio(missing == nil ? analysis.frameSize : CGSize(width: 4, height: 1), contentMode: .fit)
         .frame(maxHeight: missing == nil ? 420 : nil)
-        .frame(minHeight: missing == nil ? nil : 72)
+        .frame(minHeight: missing == nil ? nil : 60)
+        .overlay(alignment: .bottomTrailing) {
+            // In a corner, so the play button never covers the lifter or the angles.
+            if player != nil, !isPlaying {
+                Image(systemName: "play.fill").font(.body).foregroundStyle(.white)
+                    .frame(width: 36, height: 36)
+                    .glassEffect(.regular, in: .circle)
+                    .frame(width: 44, height: 44)
+                    .padding(6)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
+        }
         .animation(.smooth, value: missing)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .contentShape(Rectangle())
@@ -156,6 +164,10 @@ private struct PlayerLayer: UIViewRepresentable {
         let view = PlayerView()
         view.playerLayer.player = player
         view.playerLayer.videoGravity = .resizeAspect
+        // SwiftUI's clip shape does not reach the hosted player layer.
+        view.layer.cornerRadius = 16
+        view.layer.cornerCurve = .continuous
+        view.clipsToBounds = true
         return view
     }
 

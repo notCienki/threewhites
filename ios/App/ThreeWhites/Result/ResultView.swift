@@ -39,6 +39,7 @@ struct ResultView: View {
                         .padding(.bottom, 24)
                 }
             }
+            .scrollEdgeEffectStyle(.soft, for: .bottom)
             .background(Color.tw(.background))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -135,7 +136,12 @@ struct ResultView: View {
                 }
             }
             if summary.repLines.count > 1 {
-                RepVelocityChart(velocities: summary.repLines.map(\.meanVelocity))
+                TWCard {
+                    VStack(alignment: .leading, spacing: 10) {
+                        TWLabel("Prędkość powtórzeń")
+                        RepVelocityChart(velocities: summary.repLines.map(\.meanVelocity), thresholds: liftSet.lift.velocityThresholds)
+                    }
+                }
             }
             TWCard {
                 VStack(spacing: 0) {
@@ -144,9 +150,10 @@ struct ResultView: View {
                         MetricRow("Zacięcie", value: "\(TWFormat.centimeters(sticking.heightAboveTurnMeters)) nad dołem")
                     }
                     MetricRow("Ruch gryfu w poziomie",
-                              value: TWFormat.centimeters(analysis.set.reps.map(\.metrics.horizontalDriftMeters).max() ?? 0))
+                              value: TWFormat.centimeters(analysis.set.reps.map(\.metrics.horizontalDriftMeters).max() ?? 0),
+                              showsDivider: analysis.set.reps.count > 1)
                     if analysis.set.reps.count > 1 {
-                        MetricRow("Rozrzut toru", value: TWFormat.centimeters(analysis.set.metrics.pathSpreadMeters))
+                        MetricRow("Rozrzut toru", value: TWFormat.centimeters(analysis.set.metrics.pathSpreadMeters), showsDivider: false)
                     }
                 }
             }
@@ -196,20 +203,15 @@ struct ResultView: View {
                 .frame(maxWidth: .infinity, minHeight: 52)
             }
             .buttonStyle(.glass)
-            if isSaved {
-                Button { save() } label: { Text("Gotowe").frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil) }
-                    .buttonStyle(.glassProminent)
-                    .foregroundStyle(Color.tw(.background))
-                    .frame(minHeight: 52)
-            } else {
-                Button { save() } label: { Text("Zapisz").frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil) }
-                    .buttonStyle(.glassProminent)
-                    .foregroundStyle(Color.tw(.background))
-                    .frame(minHeight: 52)
-                    .disabled(weight == nil)
+            Button { save() } label: {
+                Text(isSaved ? "Gotowe" : "Zapisz")
+                    .font(.headline)
+                    .frame(minWidth: 110, maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, minHeight: 52)
             }
+            .buttonStyle(.glassProminent)
+            .foregroundStyle(Color.tw(.background))
+            .disabled(!isSaved && weight == nil)
         }
-        .controlSize(.large)
         .tint(Color.tw(.text))
         .foregroundStyle(Color.tw(.text))
         .padding(.horizontal, 16)

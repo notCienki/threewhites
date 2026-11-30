@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "pl",
   "strings" : {
+    "%@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
     "%@ od %@ do %@" : {
       "localizations" : {
         "en" : {
@@ -13,6 +23,26 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ od %2$@ do %3$@"
+          }
+        }
+      }
+    },
+    "%@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "%lld powt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld reps"
           }
         }
       }
@@ -57,6 +87,16 @@
         }
       }
     },
+    "Dokładność kilku stopni. Stawu za talerzem nie zgaduję." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accurate to a few degrees. A joint behind the plate is not guessed."
+          }
+        }
+      }
+    },
     "Dół" : {
       "localizations" : {
         "en" : {
@@ -97,16 +137,6 @@
         }
       }
     },
-    "Kąty z jednej kamery mają dokładność kilku stopni. Staw zasłonięty przez talerz nie jest zgadywany." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Angles from one camera are accurate to a few degrees. A joint hidden by the plate is not guessed."
-          }
-        }
-      }
-    },
     "Linia" : {
       "localizations" : {
         "en" : {
@@ -137,12 +167,32 @@
         }
       }
     },
+    "Niezapisane" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsaved"
+          }
+        }
+      }
+    },
     "Pokazuje tę chwilę na filmie" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Shows this moment on the video"
+          }
+        }
+      }
+    },
+    "Prędkość powtórzeń" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rep velocity"
           }
         }
       }
@@ -203,6 +253,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elbow"
+          }
+        }
+      }
+    },
+    "średnia prędkość powtórzenia" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rep mean velocity"
           }
         }
       }

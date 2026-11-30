@@ -9,13 +9,15 @@ struct SettingsView: View {
     var body: some View {
         @Bindable var preferences = app.preferences
         Form {
-            Section("Wygląd") {
+            Section {
                 Picker("Motyw", selection: $preferences.appearance) {
                     Text("Systemowy").tag(Appearance.system)
                     Text("Jasny").tag(Appearance.light)
                     Text("Ciemny").tag(Appearance.dark)
                 }
                 .listRowBackground(Color.tw(.surface))
+            } header: {
+                TWLabel("Wygląd")
             }
             Section {
                 Picker("Jakość", selection: $preferences.capture.resolution) {
@@ -33,21 +35,25 @@ struct SettingsView: View {
                 }
                 .listRowBackground(Color.tw(.surface))
             } header: {
-                Text("Nagrywanie")
+                TWLabel("Nagrywanie")
             } footer: {
                 Text("60 kl./s mierzy prędkość dokładniej. 4K wydłuża analizę mniej więcej dwukrotnie.")
             }
-            Section("Pomoc") {
+            Section {
                 NavigationLink("Jak nagrywać") {
                     ScrollView { FilmingGuide { dismiss() } }.background(Color.tw(.background))
                 }
                 .listRowBackground(Color.tw(.surface))
+            } header: {
+                TWLabel("Pomoc")
             }
-            Section("Informacje") {
+            Section {
                 NavigationLink("Polityka prywatności") { PrivacyPolicyView() }
                     .listRowBackground(Color.tw(.surface))
                 LabeledContent("Wersja", value: Self.version)
                     .listRowBackground(Color.tw(.surface))
+            } header: {
+                TWLabel("Informacje")
             }
         }
         .scrollContentBackground(.hidden)

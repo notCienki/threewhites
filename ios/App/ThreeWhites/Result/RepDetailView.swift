@@ -8,6 +8,9 @@ struct RepDetailView: View {
     let liftSet: LiftSet
     let analysis: StoredSetAnalysis
     @State var selection: Int
+    @Environment(\.dismiss) private var dismiss
+
+    private var count: Int { analysis.set.reps.count }
 
     var body: some View {
         NavigationStack {
@@ -15,10 +18,10 @@ struct RepDetailView: View {
                 ForEach(analysis.set.reps.indices, id: \.self) { index in
                     ScrollViewReader { proxy in
                         ScrollView {
-                            page(analysis.set.reps[index], index: index)
+                            RepPage(liftSet: liftSet, analysis: analysis, rep: analysis.set.reps[index], index: index)
                                 .padding(16)
-                                .padding(.bottom, 28)
                         }
+                        .contentMargins(.bottom, count > 1 ? 56 : 16, for: .scrollContent)
                         #if DEBUG
                         .task {
                             guard LaunchOptions().repScroll else { return }
@@ -30,16 +33,42 @@ struct RepDetailView: View {
                     .tag(index)
                 }
             }
-            .tabViewStyle(.page(indexDisplayMode: analysis.set.reps.count > 1 ? .always : .never))
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .ignoresSafeArea(edges: .bottom)
+            .overlay(alignment: .bottom) {
+                if count > 1 { PageDots(count: count, selection: selection).padding(.bottom, 8) }
+            }
             .background(Color.tw(.background))
-            .navigationTitle("Powtórzenie \(selection + 1) z \(analysis.set.reps.count)")
+            .navigationTitle("Powtórzenie \(min(selection, count - 1) + 1) z \(count)")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { dismiss() } label: { Image(systemName: "xmark") }
+                        .accessibilityLabel("Zamknij")
+                }
+            }
         }
     }
+}
 
-    @ViewBuilder
-    private func page(_ rep: RepAnalysis, index: Int) -> some View {
-        RepPage(liftSet: liftSet, analysis: analysis, rep: rep, index: index)
+/// Which rep is shown, on glass so it stays readable over any content.
+private struct PageDots: View {
+    let count: Int
+    let selection: Int
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(0..<count, id: \.self) { index in
+                Circle()
+                    .fill(Color.tw(index == selection ? .text : .textSecondary).opacity(index == selection ? 1 : 0.4))
+                    .frame(width: 6, height: 6)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .glassEffect(.regular, in: .capsule)
+        .animation(.smooth(duration: 0.2), value: selection)
+        .accessibilityHidden(true)
     }
 }
 
@@ -67,29 +96,33 @@ private struct RepPage: View {
         let line = SetSummary(analysis.set, mode: liftSet.mode).repLines[index]
         VStack(spacing: 16) {
             LightsView(mode: line.lights.isEmpty ? .trainingDone : .verdict(line.lights), size: 28)
-            MetricHero(value: TWFormat.velocity(rep.metrics.meanVelocity).replacingOccurrences(of: " m/s", with: ""), unit: "m/s")
-            if hasBody {
-                Picker("Na filmie", selection: $overlay) {
-                    Text("Tor gryfu").tag(RecordingOverlay.path)
-                    Text("Ciało").tag(RecordingOverlay.body)
-                }
-                .pickerStyle(.segmented)
-                .sensoryFeedback(.selection, trigger: overlay)
+            VStack(spacing: 2) {
+                MetricHero(value: TWFormat.velocity(rep.metrics.meanVelocity).replacingOccurrences(of: " m/s", with: ""), unit: "m/s")
+                Text("średnia prędkość powtórzenia").twText(.caption).foregroundStyle(Color.tw(.textSecondary))
             }
-            RecordingCard(liftSet: liftSet, analysis: analysis, focus: focus,
-                          overlay: hasBody ? overlay : .path, playhead: $time, scrub: scrub)
+            VStack(spacing: 8) {
+                if hasBody {
+                    Picker("Na filmie", selection: $overlay) {
+                        Text("Tor gryfu").tag(RecordingOverlay.path)
+                        Text("Ciało").tag(RecordingOverlay.body)
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 260)
+                    .sensoryFeedback(.selection, trigger: overlay)
+                }
+                RecordingCard(liftSet: liftSet, analysis: analysis, focus: focus,
+                              overlay: hasBody ? overlay : .path, playhead: $time, scrub: scrub)
+            }
             if hasBody, let body = rep.body {
                 let moments = BodyMoments.moments(of: rep, lift: liftSet.lift, fps: analysis.fps, frameSize: analysis.frameSize)
-                TWCard {
-                    AngleChart(series: BodyAngles.angles(for: liftSet.lift).map {
-                                   (angle: $0, samples: BodyAngles.series($0, in: body, frameSize: analysis.frameSize))
-                               },
-                               moments: moments, range: shownRange, time: time) { scrub = VideoSeek($0) }
-                }
-                .id("angles")
-                BodyCard(lift: liftSet.lift, moments: moments,
+                BodyCard(lift: liftSet.lift,
+                         series: BodyAngles.angles(for: liftSet.lift).map {
+                             (angle: $0, samples: BodyAngles.series($0, in: body, frameSize: analysis.frameSize))
+                         },
+                         moments: moments, range: shownRange, time: time,
                          insights: BodyInsights.insights(for: rep, in: analysis.set.reps, lift: liftSet.lift,
                                                          fps: analysis.fps, frameSize: analysis.frameSize)) { scrub = VideoSeek($0) }
+                    .id("angles")
             }
             if let verdict = rep.verdict {
                 TWCard {
@@ -113,38 +146,50 @@ private struct RepPage: View {
                     if let sticking = rep.metrics.stickingPoint {
                         MetricRow("Zacięcie", value: "\(TWFormat.centimeters(sticking.heightAboveTurnMeters)) nad dołem")
                     }
-                    MetricRow("Ruch gryfu w poziomie", value: TWFormat.centimeters(rep.metrics.horizontalDriftMeters))
+                    MetricRow("Ruch gryfu w poziomie", value: TWFormat.centimeters(rep.metrics.horizontalDriftMeters), showsDivider: false)
                 }
             }
         }
     }
 }
 
-/// The body at the moments that matter, the cues it gives, and how far to trust a single camera.
+/// The body through the rep: the angle curves, the angles at the moments that matter, and the cues they give.
 private struct BodyCard: View {
     let lift: Lift
+    let series: [(angle: BodyAngle, samples: [AngleSample])]
     let moments: [MomentAngles]
+    let range: ClosedRange<Double>
+    let time: Double
     let insights: [BodyInsight]
     let show: (Double) -> Void
+
+    @ScaledMetric(relativeTo: .title3) private var valueWidth: CGFloat = 56
 
     var body: some View {
         TWCard {
             VStack(alignment: .leading, spacing: 12) {
                 TWLabel("Ciało")
+                AngleChart(series: series, moments: moments, range: range, time: time, scrub: show)
                 if !moments.isEmpty {
-                    Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
+                    Divider().overlay(Color.tw(.line)).padding(.vertical, 4)
+                    Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 10) {
                         GridRow {
-                            Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                            Color.clear.frame(maxWidth: .infinity).gridCellUnsizedAxes(.vertical)
                             ForEach(BodyAngles.angles(for: lift), id: \.self) { angle in
-                                Text(angle.title).twText(.caption).foregroundStyle(Color.tw(.textSecondary))
-                                    .gridColumnAlignment(.trailing)
+                                HStack(spacing: 4) {
+                                    AngleKey(angle: angle)
+                                    Text(angle.title).twText(.caption).foregroundStyle(Color.tw(.textSecondary))
+                                }
+                                .frame(minWidth: valueWidth, alignment: .trailing)
+                                .gridColumnAlignment(.trailing)
                             }
                         }
                         ForEach(moments, id: \.moment) { moment in
                             GridRow {
-                                Text(moment.moment.title).twText(.body)
+                                Text(moment.moment.title).twText(.body).frame(maxWidth: .infinity, alignment: .leading)
                                 ForEach(BodyAngles.angles(for: lift), id: \.self) { angle in
                                     Text(moment.values[angle].map(AngleFormat.degrees) ?? "–").twText(.metricValue)
+                                        .frame(minWidth: valueWidth, alignment: .trailing)
                                 }
                             }
                             .foregroundStyle(Color.tw(.text))
@@ -157,11 +202,9 @@ private struct BodyCard: View {
                     }
                 }
                 ForEach(insights, id: \.self) { insight in
-                    Label(insight.text(for: lift), systemImage: "exclamationmark.circle")
-                        .twText(.body)
-                        .foregroundStyle(Color.tw(.text))
+                    Text(insight.text(for: lift)).twText(.body).foregroundStyle(Color.tw(.text))
                 }
-                Text("Kąty z jednej kamery mają dokładność kilku stopni. Staw zasłonięty przez talerz nie jest zgadywany.")
+                Text("Dokładność kilku stopni. Stawu za talerzem nie zgaduję.")
                     .twText(.caption)
                     .foregroundStyle(Color.tw(.textSecondary))
             }

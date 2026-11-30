@@ -7,6 +7,8 @@ enum BodyOverlay {
         (.head, .shoulder), (.shoulder, .hip), (.hip, .knee), (.knee, .ankle), (.shoulder, .elbow), (.elbow, .wrist)
     ]
     private static let arcRadius: CGFloat = 22
+    private static let torsoArcRadius: CGFloat = 34
+    private static let halo = GraphicsContext.Shading.color(.black.opacity(0.35))
 
     static func draw(_ frame: BodyFrame, angles: [BodyAngle], frameSize: CGSize, in context: inout GraphicsContext, size: CGSize) {
         func point(_ part: BodyPart) -> CGPoint? {
@@ -18,51 +20,76 @@ enum BodyOverlay {
             skeleton.move(to: a)
             skeleton.addLine(to: b)
         }
-        context.stroke(skeleton, with: .color(.black.opacity(0.35)), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+        context.stroke(skeleton, with: halo, style: StrokeStyle(lineWidth: 5, lineCap: .round))
         context.stroke(skeleton, with: .color(.white.opacity(0.9)), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
         for part in BodyPart.allCases where part != .head {
             guard let p = point(part) else { continue }
             context.fill(Path(ellipseIn: CGRect(x: p.x - 3.5, y: p.y - 3.5, width: 7, height: 7)), with: .color(.white))
         }
 
-        var labelSlots: [CGRect] = []
+        let bounds = CGRect(origin: .zero, size: size).insetBy(dx: 4, dy: 4)
+        var placed: [CGRect] = []
         for angle in angles {
-            guard let degrees = BodyAngles.angle(angle, in: frame, frameSize: frameSize), let vertex = point(angle.vertex) else { continue }
-            if let arc = arc(angle, at: vertex, point: point) {
-                context.stroke(arc, with: .color(angle.color), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            guard let degrees = BodyAngles.angle(angle, in: frame, frameSize: frameSize), let vertex = point(angle.vertex),
+                  let (a, b) = ends(of: angle, at: vertex, point: point) else { continue }
+            let radius = angle == .torso ? torsoArcRadius : arcRadius
+            if angle == .torso {
+                var upright = Path()
+                upright.move(to: vertex)
+                upright.addLine(to: CGPoint(x: vertex.x, y: vertex.y - radius - 10))
+                context.stroke(upright, with: .color(.white.opacity(0.5)), style: StrokeStyle(lineWidth: 1.5, dash: [2, 3]))
             }
-            let text = context.resolve(Text(AngleFormat.degrees(degrees))
-                .font(.system(size: 13, weight: .semibold, design: .default).width(.condensed).monospacedDigit())
+            let arc = arc(from: a, to: b, at: vertex, radius: radius)
+            context.stroke(arc, with: halo, style: StrokeStyle(lineWidth: 5, lineCap: .round, dash: angle.dash))
+            context.stroke(arc, with: .color(.white), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: angle.dash))
+
+            let text = context.resolve(Text("\(angle.title) \(AngleFormat.degrees(degrees))")
+                .font(.system(size: 13, weight: .semibold).width(.condensed).monospacedDigit())
                 .foregroundStyle(.white))
             let textSize = text.measure(in: size)
-            var origin = CGPoint(x: vertex.x - arcRadius - textSize.width - 14, y: vertex.y - textSize.height / 2 - 3)
-            if origin.x < 4 { origin.x = vertex.x + arcRadius + 6 }
-            var box = CGRect(origin: origin, size: CGSize(width: textSize.width + 16, height: textSize.height + 6))
-            while labelSlots.contains(where: { $0.intersects(box) }) { box.origin.y += box.height + 4 }
-            labelSlots.append(box)
+            let boxSize = CGSize(width: textSize.width + 14, height: textSize.height + 6)
+            // Outside the angle, on the line that halves it, so the label stays with its joint.
+            let direction = unit(CGPoint(x: -(unit(a - vertex).x + unit(b - vertex).x), y: -(unit(a - vertex).y + unit(b - vertex).y)))
+            let distance = radius + 8 + boxSize.width / 2
+            var box = CGRect(x: vertex.x + direction.x * distance - boxSize.width / 2,
+                             y: vertex.y + direction.y * distance - boxSize.height / 2,
+                             width: boxSize.width, height: boxSize.height)
+            let slide = CGPoint(x: -direction.y, y: direction.x)
+            while placed.contains(where: { $0.intersects(box) }) {
+                box = box.offsetBy(dx: slide.x * (box.height + 4), dy: slide.y * (box.height + 4))
+            }
+            box.origin.x = min(max(box.minX, bounds.minX), bounds.maxX - box.width)
+            box.origin.y = min(max(box.minY, bounds.minY), bounds.maxY - box.height)
+            placed.append(box)
             context.fill(Path(roundedRect: box, cornerRadius: box.height / 2), with: .color(.black.opacity(0.6)))
-            context.fill(Path(ellipseIn: CGRect(x: box.minX + 6, y: box.midY - 2.5, width: 5, height: 5)), with: .color(angle.color))
-            context.draw(text, at: CGPoint(x: box.minX + 13 + textSize.width / 2, y: box.midY))
+            context.draw(text, at: CGPoint(x: box.midX, y: box.midY))
         }
     }
 
-    /// The arc between the two limbs meeting at the joint; for the torso, between upright and the back.
-    private static func arc(_ angle: BodyAngle, at vertex: CGPoint, point: (BodyPart) -> CGPoint?) -> Path? {
-        let ends: (CGPoint, CGPoint)?
+    /// The two limbs meeting at the joint; for the torso, upright and the back.
+    private static func ends(of angle: BodyAngle, at vertex: CGPoint, point: (BodyPart) -> CGPoint?) -> (CGPoint, CGPoint)? {
         switch angle {
-        case .knee: ends = point(.hip).flatMap { a in point(.ankle).map { (a, $0) } }
-        case .hip: ends = point(.shoulder).flatMap { a in point(.knee).map { (a, $0) } }
-        case .elbow: ends = point(.shoulder).flatMap { a in point(.wrist).map { (a, $0) } }
-        case .torso: ends = point(.shoulder).map { (CGPoint(x: vertex.x, y: vertex.y - 100), $0) }
+        case .knee: point(.hip).flatMap { a in point(.ankle).map { (a, $0) } }
+        case .hip: point(.shoulder).flatMap { a in point(.knee).map { (a, $0) } }
+        case .elbow: point(.shoulder).flatMap { a in point(.wrist).map { (a, $0) } }
+        case .torso: point(.shoulder).map { (CGPoint(x: vertex.x, y: vertex.y - 100), $0) }
         }
-        guard let (a, b) = ends else { return nil }
+    }
+
+    private static func arc(from a: CGPoint, to b: CGPoint, at vertex: CGPoint, radius: CGFloat) -> Path {
         let start = atan2(a.y - vertex.y, a.x - vertex.x)
         var sweep = atan2(b.y - vertex.y, b.x - vertex.x) - start
         if sweep > .pi { sweep -= 2 * .pi }
         if sweep < -.pi { sweep += 2 * .pi }
-        let radius = angle == .torso ? arcRadius + 10 : arcRadius
         var path = Path()
         path.addArc(center: vertex, radius: radius, startAngle: .radians(start), endAngle: .radians(start + sweep), clockwise: sweep < 0)
         return path
     }
+
+    private static func unit(_ p: CGPoint) -> CGPoint {
+        let length = hypot(p.x, p.y)
+        return length > 0 ? CGPoint(x: p.x / length, y: p.y / length) : CGPoint(x: -1, y: 0)
+    }
 }
+
+private func - (a: CGPoint, b: CGPoint) -> CGPoint { CGPoint(x: a.x - b.x, y: a.y - b.y) }

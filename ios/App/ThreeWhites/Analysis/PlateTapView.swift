@@ -31,7 +31,7 @@ struct PlateTapView: View {
                         .resizable()
                         .scaledToFit()
                         .frame(width: fit.size.width, height: fit.size.height)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .offset(x: fit.origin.x, y: fit.origin.y)
                     if let center {
                         Circle()
@@ -63,14 +63,19 @@ struct PlateTapView: View {
                 })
             }
             HStack(spacing: 12) {
-                Button("Anuluj") { try? app.session.discardRecording() }
-                    .buttonStyle(.glass)
-                Button("Analizuj", action: confirm)
-                    .buttonStyle(.glassProminent)
+                Button { try? app.session.discardRecording() } label: {
+                    Text("Anuluj").font(.headline).frame(maxWidth: .infinity, minHeight: 52)
+                }
+                .buttonStyle(.glass)
+                .foregroundStyle(Color.tw(.text))
+                Button(action: confirm) {
+                    Text("Analizuj").font(.headline).frame(maxWidth: .infinity, minHeight: 52)
+                }
+                .buttonStyle(.glassProminent)
                 .tint(Color.tw(.text))
-                    .disabled(center == nil || isFitting)
+                .foregroundStyle(Color.tw(.background))
+                .disabled(center == nil || isFitting)
             }
-            .frame(minHeight: 50)
         }
         .padding(16)
         #if DEBUG

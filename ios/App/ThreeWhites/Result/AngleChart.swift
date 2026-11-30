@@ -12,21 +12,15 @@ struct AngleChart: View {
     let scrub: (Double) -> Void
 
     @ScaledMetric(relativeTo: .body) private var chartHeight: CGFloat = 150
+    @ScaledMetric(relativeTo: .title3) private var valueWidth: CGFloat = 44
+
+    private var now: Double { min(max(time, range.lowerBound), range.upperBound) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            HStack(spacing: 14) {
-                ForEach(series, id: \.angle) { item in
-                    HStack(spacing: 5) {
-                        Circle().fill(item.angle.color).frame(width: 8, height: 8)
-                        Text(item.angle.title).twText(.caption).foregroundStyle(Color.tw(.textSecondary))
-                        Text(BodyAngles.value(at: time, in: item.samples).map(AngleFormat.degrees) ?? "–")
-                            .twText(.metricValue)
-                            .foregroundStyle(Color.tw(.text))
-                            .contentTransition(.numericText())
-                    }
-                    .accessibilityElement(children: .combine)
-                }
+        VStack(alignment: .leading, spacing: 12) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) { legend }
+                VStack(alignment: .leading, spacing: 6) { legend }
             }
             Chart {
                 ForEach(series, id: \.angle) { item in
@@ -34,23 +28,26 @@ struct AngleChart: View {
                         ForEach(segment, id: \.time) { sample in
                             LineMark(x: .value("Czas", sample.time), y: .value("Kąt", sample.degrees),
                                      series: .value("Linia", "\(item.angle.rawValue)-\(index)"))
-                                .foregroundStyle(item.angle.color)
-                                .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                                .foregroundStyle(item.angle.stroke)
+                                .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round, dash: item.angle.dash))
                                 .interpolationMethod(.monotone)
                         }
                     }
                 }
                 ForEach(moments, id: \.moment) { moment in
                     RuleMark(x: .value("Chwila", moment.time))
-                        .foregroundStyle(Color.tw(.line))
+                        .foregroundStyle(Color.tw(.textSecondary).opacity(0.45))
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                        .annotation(position: .top, alignment: .center, spacing: 2) {
+                        .annotation(position: .top, alignment: .center, spacing: 4) {
                             Text(moment.moment.title).twText(.caption).foregroundStyle(Color.tw(.textSecondary))
                         }
                 }
-                RuleMark(x: .value("Teraz", min(max(time, range.lowerBound), range.upperBound)))
+                RuleMark(x: .value("Teraz", now))
                     .foregroundStyle(Color.tw(.text))
                     .lineStyle(StrokeStyle(lineWidth: 1.5))
+                PointMark(x: .value("Teraz", now), y: .value("Kąt", 180))
+                    .symbolSize(36)
+                    .foregroundStyle(Color.tw(.text))
             }
             .chartXScale(domain: range)
             .chartYScale(domain: 0...180)
@@ -77,6 +74,23 @@ struct AngleChart: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Wykres kątów w czasie powtórzenia")
             .accessibilityValue(accessibilitySummary)
+        }
+    }
+
+    /// Each angle's line sample, name and value now; the value is hidden rather than dashed before the body is seen.
+    private var legend: some View {
+        ForEach(series, id: \.angle) { item in
+            let value = BodyAngles.value(at: time, in: item.samples)
+            HStack(spacing: 6) {
+                AngleKey(angle: item.angle)
+                Text(item.angle.title).twText(.caption).foregroundStyle(Color.tw(.textSecondary))
+                Text(value.map(AngleFormat.degrees) ?? "0°")
+                    .twText(.metricValue)
+                    .foregroundStyle(Color.tw(.text))
+                    .frame(minWidth: valueWidth, alignment: .leading)
+                    .opacity(value == nil ? 0 : 1)
+            }
+            .accessibilityElement(children: .combine)
         }
     }
 

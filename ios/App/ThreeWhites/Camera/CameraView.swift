@@ -180,7 +180,7 @@ private struct CaptureCapsule: View {
             } label: {
                 Image(systemName: preferences.capture.torch ? "flashlight.on.fill" : "flashlight.off.fill")
                     .rotationEffect(.degrees(rotation))
-                    .frame(width: 44, height: 36)
+                    .frame(width: 44, height: 44)
             }
             .accessibilityLabel(preferences.capture.torch ? "Wyłącz latarkę" : "Włącz latarkę")
             divider
@@ -188,7 +188,7 @@ private struct CaptureCapsule: View {
                 Image(systemName: exposureBias == 0 ? "plusminus.circle" : "plusminus.circle.fill")
                     .foregroundStyle(exposureBias == 0 ? Color.white : Color.yellow)
                     .rotationEffect(.degrees(rotation))
-                    .frame(width: 44, height: 36)
+                    .frame(width: 44, height: 44)
             }
             .accessibilityLabel("Ekspozycja")
             divider
@@ -205,7 +205,7 @@ private struct CaptureCapsule: View {
                 Text("\(preferences.capture.resolution == .uhd4K ? "4K" : "1080p") · \(preferences.capture.fps)")
                     .font(.footnote.weight(.semibold).monospacedDigit())
                     .rotationEffect(.degrees(rotation))
-                    .padding(.horizontal, 12).frame(height: 36)
+                    .padding(.horizontal, 12).frame(height: 44)
             }
             divider
             Menu {
@@ -216,7 +216,7 @@ private struct CaptureCapsule: View {
                 Text("⌀ \(Int(preferences.capture.plateDiameterCm)) cm")
                     .font(.footnote.weight(.semibold).monospacedDigit())
                     .rotationEffect(.degrees(rotation))
-                    .padding(.horizontal, 12).frame(height: 36)
+                    .padding(.horizontal, 12).frame(height: 44)
             }
         }
         .foregroundStyle(.white)
@@ -250,7 +250,7 @@ private struct LiftPill: View {
             }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.white)
-            .padding(.horizontal, 14).frame(height: 34)
+            .padding(.horizontal, 16).frame(height: 44)
             .glassEffect(.regular, in: .capsule)
         }
     }
@@ -321,6 +321,8 @@ private struct LensPicker: View {
                 .rotationEffect(.degrees(rotation))
                 .frame(width: 36, height: 36)
                 .background(.white.opacity(abs(zoom - factor) < 0.01 ? 0.18 : 0.06), in: Circle())
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
         }
         .accessibilityLabel("Obiektyw \(title)")
     }

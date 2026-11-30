@@ -12,13 +12,10 @@ extension BodyAngle {
         }
     }
 
-    var color: Color {
-        switch self {
-        case .knee, .elbow: Color.tw(.zoneFast)
-        case .hip: Color.tw(.zoneHeavy)
-        case .torso: Color.tw(.plateGreen)
-        }
-    }
+    /// Angles are told apart by line style, not hue: in the brand blue and yellow mean speed zones only.
+    var stroke: Color { self == .torso ? Color.tw(.textSecondary) : Color.tw(.text) }
+
+    var dash: [CGFloat] { self == .hip ? [5, 3] : [] }
 
     /// The joint the angle is drawn at on the video.
     var vertex: BodyPart {
@@ -27,6 +24,22 @@ extension BodyAngle {
         case .hip, .torso: .hip
         case .elbow: .elbow
         }
+    }
+}
+
+/// A short sample of an angle's line, as in the chart.
+struct AngleKey: View {
+    let angle: BodyAngle
+
+    var body: some View {
+        Canvas { context, size in
+            var line = Path()
+            line.move(to: CGPoint(x: 0, y: size.height / 2))
+            line.addLine(to: CGPoint(x: size.width, y: size.height / 2))
+            context.stroke(line, with: .color(angle.stroke), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: angle.dash))
+        }
+        .frame(width: 14, height: 6)
+        .accessibilityHidden(true)
     }
 }
 
@@ -56,4 +69,15 @@ struct VideoSeek: Equatable {
 /// What the recording shows over the video.
 enum RecordingOverlay: String {
     case path, body
+}
+
+extension Lift {
+    /// Speed zones for this lift's bars: squats and deadlifts fail at a higher bar speed than the bench.
+    var velocityThresholds: VelocityThresholds {
+        switch self {
+        case .bench: .defaultBench
+        case .squat: .defaultSquat
+        case .deadlift: .defaultDeadlift
+        }
+    }
 }
