@@ -1,6 +1,6 @@
 import CoreGraphics
 
-public enum BodyInsight: Equatable, Sendable {
+public enum BodyInsight: Hashable, Sendable {
     /// The torso tips forward early in the drive: the hips rise before the shoulders.
     case hipsRiseFirst
     /// The torso starts the drive at a clearly different angle than in the first rep.

@@ -38,6 +38,22 @@ import Testing
         #expect(frames.last.map { $0 <= 59 } == true)
     }
 
+    @Test func bodyBetweenTwoSamplesIsInterpolated() {
+        let frames = [BodyFrame(time: 1.0, parts: [.knee: BodyPoint(x: 0.2, y: 0.5), .hip: BodyPoint(x: 0.3, y: 0.4)]),
+                      BodyFrame(time: 1.1, parts: [.knee: BodyPoint(x: 0.4, y: 0.7)])]
+        let frame = BodyTrack.frame(at: 1.025, in: frames)
+        #expect(frame.map { abs(($0.parts[.knee]?.x ?? 0) - 0.25) < 1e-9 } == true)
+        #expect(frame?.parts[.hip] == BodyPoint(x: 0.3, y: 0.4))
+    }
+
+    @Test func noBodyAcrossALongGap() {
+        let frames = [BodyFrame(time: 1.0, parts: [.knee: BodyPoint(x: 0.2, y: 0.5)]),
+                      BodyFrame(time: 2.0, parts: [.knee: BodyPoint(x: 0.4, y: 0.7)])]
+        #expect(BodyTrack.frame(at: 1.5, in: frames) == nil)
+        #expect(BodyTrack.frame(at: 1.04, in: frames)?.parts[.knee] == BodyPoint(x: 0.2, y: 0.5))
+        #expect(BodyTrack.frame(at: 0.5, in: frames) == nil)
+    }
+
     @Test func repsSavedBeforeBodyTrackingStillDecode() throws {
         let rep = RepAnalysis(phases: RepPhases(start: 0, turn: 1, pauseStart: 1, pauseEnd: 1, end: 2),
                               metrics: RepMetrics(rangeMeters: 0.4, eccentricSeconds: 1, pauseSeconds: 0, concentricSeconds: 1,

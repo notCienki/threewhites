@@ -44,4 +44,27 @@ public enum BodyTrack {
         guard first <= last else { return [] }
         return Array(stride(from: first, through: last, by: step))
     }
+
+    static let nearestSeconds = 0.1
+
+    /// The body at `time` of the video, for drawing while it plays: parts seen on both sides of `time` move
+    /// smoothly between the samples; a part seen on one side only is shown when that sample is close.
+    public static func frame(at time: Double, in frames: [BodyFrame]) -> BodyFrame? {
+        let after = frames.firstIndex { $0.time >= time }
+        let next = after.map { frames[$0] }
+        let previous = (after ?? frames.count) > 0 ? frames[(after ?? frames.count) - 1] : nil
+        var parts: [BodyPart: BodyPoint] = [:]
+        for part in BodyPart.allCases {
+            let a = previous.flatMap { frame in frame.parts[part].map { (frame.time, $0) } }
+            let b = next.flatMap { frame in frame.parts[part].map { (frame.time, $0) } }
+            if let a, let b, b.0 - a.0 <= BodyAngles.maxGapSeconds {
+                let t = b.0 > a.0 ? (time - a.0) / (b.0 - a.0) : 0
+                parts[part] = BodyPoint(x: a.1.x + (b.1.x - a.1.x) * t, y: a.1.y + (b.1.y - a.1.y) * t)
+            } else if let nearest = [a, b].compactMap({ $0 }).filter({ abs($0.0 - time) <= nearestSeconds })
+                .min(by: { abs($0.0 - time) < abs($1.0 - time) }) {
+                parts[part] = nearest.1
+            }
+        }
+        return parts.isEmpty ? nil : BodyFrame(time: time, parts: parts)
+    }
 }
