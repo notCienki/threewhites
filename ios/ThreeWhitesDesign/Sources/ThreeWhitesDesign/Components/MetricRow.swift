@@ -3,12 +3,15 @@ import SwiftUI
 public struct MetricRow: View {
     private let title: LocalizedStringKey
     private let value: String
+    private let showsDivider: Bool
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    public init(_ title: LocalizedStringKey, value: String) {
+    /// `showsDivider` is false for the last row of a card, which needs no line under it.
+    public init(_ title: LocalizedStringKey, value: String, showsDivider: Bool = true) {
         self.title = title
         self.value = value
+        self.showsDivider = showsDivider
     }
 
     static func usesVerticalLayout(_ size: DynamicTypeSize) -> Bool {
@@ -28,7 +31,7 @@ public struct MetricRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 8)
         .overlay(alignment: .bottom) {
-            Rectangle().fill(Color.tw(.line)).frame(height: 1)
+            if showsDivider { Rectangle().fill(Color.tw(.line)).frame(height: 1) }
         }
         .accessibilityElement(children: .combine)
     }
