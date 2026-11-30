@@ -23,6 +23,17 @@
         }
       }
     },
+    "Biodro zasłonięte przez talerz" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hip hidden by the plate"
+          }
+        }
+      }
+    },
     "Głębokość na granicy" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -107,6 +118,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Knees not locked"
+          }
+        }
+      }
+    },
+    "Wyprost kolan na granicy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borderline knee lockout"
           }
         }
       }

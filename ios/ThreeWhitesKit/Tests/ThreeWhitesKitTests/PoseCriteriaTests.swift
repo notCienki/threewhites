@@ -52,6 +52,25 @@ import Testing
         #expect(isFailed(poseOutcome(.squatKneesLocked, lift: .squat, signal: s, rep: rep, poses: bent)))
     }
 
+    /// Two-dimensional pose places the hip a few degrees off, so a knee just short of straight is not a fault.
+    @Test func kneesNearlyStraightAreBorderline() {
+        let (s, rep) = squatSignalAndRep()
+        let poses = [sidePose(frame: rep.start), sidePose(frame: rep.turn, hipY: 470), sidePose(frame: rep.end, kneeAngle: 160)]
+        #expect(poseOutcome(.squatKneesLocked, lift: .squat, signal: s, rep: rep, poses: poses) == .passed(note: "Wyprost kolan na granicy"))
+    }
+
+    /// At a deadlift lockout the bar sits at the hips, so seen from the side the plate covers them.
+    @Test func hipHiddenByThePlateIsNamed() {
+        let s = deadliftRep(downCm: 0, atTop: true)
+        let rep = RepSegmenter.reps(in: s, lift: .deadlift)[0]
+        var joints = sidePose(frame: PoseCriteria.lockoutFrame(rep, in: s)).joints
+        joints[.leftHip] = nil
+        joints[.rightHip] = nil
+        let poses = [PoseFrame(frameIndex: PoseCriteria.lockoutFrame(rep, in: s), joints: joints)]
+        #expect(poseOutcome(.deadliftKneesLocked, lift: .deadlift, signal: s, rep: rep, poses: poses,
+                            bar: { _ in CGPoint(x: 260, y: 400) }) == .notAssessed(reason: "Biodro zasłonięte przez talerz"))
+    }
+
     @Test func benchElbowsMustReachShoulderLevel() {
         let s = benchRep(pause: 0.7)
         let rep = RepSegmenter.reps(in: s, lift: .bench)[0]

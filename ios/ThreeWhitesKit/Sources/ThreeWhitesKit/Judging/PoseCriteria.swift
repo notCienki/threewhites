@@ -5,7 +5,8 @@ import Foundation
 public enum PoseCriteria {
     static let sideViewShoulderRatio = 0.35
     static let borderlineDepth = 0.015
-    static let lockedKneeAngle = 170.0
+    static let lockedKneeAngle = 165.0
+    static let borderlineKneeAngle = 155.0
     static let lockedElbowAngle = 165.0
     static let supportStallSeconds = 0.25
     static let hitchKneeDrop = 10.0
@@ -13,11 +14,18 @@ public enum PoseCriteria {
 
     public static func isSideView(_ pose: PoseFrame) -> Bool {
         let shoulders = [pose.joints[.leftShoulder], pose.joints[.rightShoulder]].compactMap { $0 }
-        let hips = [pose.joints[.leftHip], pose.joints[.rightHip]].compactMap { $0 }
-        guard let shoulder = shoulders.first, let hip = hips.first else { return false }
+        guard let shoulder = shoulders.first, let torso = torsoLength(pose, from: shoulder) else { return false }
         guard shoulders.count == 2 else { return true }
-        let torso = hypot(shoulder.x - hip.x, shoulder.y - hip.y)
         return abs(shoulders[0].x - shoulders[1].x) < sideViewShoulderRatio * torso
+    }
+
+    /// Shoulder to hip, or half of shoulder to knee when the plate hides the hip.
+    private static func torsoLength(_ pose: PoseFrame, from shoulder: CGPoint) -> Double? {
+        if let hip = pose.joints[.leftHip] ?? pose.joints[.rightHip] {
+            return hypot(shoulder.x - hip.x, shoulder.y - hip.y)
+        }
+        guard let knee = pose.joints[.leftKnee] ?? pose.joints[.rightKnee] else { return nil }
+        return hypot(shoulder.x - knee.x, shoulder.y - knee.y) / 2
     }
 
     static let topHoldSeconds = 0.5
@@ -63,20 +71,27 @@ public enum PoseCriteria {
             }
         }
 
+        /// The worst look wins: a fault, then a look that could not be judged, then a borderline one.
         func kneesLocked(_ criterion: IPFCriterion, at frames: [Int]) -> CriterionResult {
-            var result = CriterionResult(criterion, .passed(note: nil))
-            for frame in frames {
-                let check = judged(criterion, at: frame) { p in
+            let checks = frames.map { frame in
+                judged(criterion, at: frame) { p in
                     guard let angle = p.angle(.hip, .knee, .ankle) else { return nil }
-                    return angle >= lockedKneeAngle
-                        ? .passed(note: nil)
-                        : .failed(reason: String(localized: "Kolana nie zablokowane", bundle: KitStrings.bundle))
+                    if angle >= lockedKneeAngle { return .passed(note: nil) }
+                    if angle >= borderlineKneeAngle {
+                        return .passed(note: String(localized: "Wyprost kolan na granicy", bundle: KitStrings.bundle))
+                    }
+                    return .failed(reason: String(localized: "Kolana nie zablokowane", bundle: KitStrings.bundle))
                 }
-                if case .passed = check.outcome { continue }
-                result = check
-                if case .failed = check.outcome { break }
             }
-            return result
+            return checks.max { severity($0.outcome) < severity($1.outcome) } ?? CriterionResult(criterion, .passed(note: nil))
+        }
+
+        private func severity(_ outcome: CriterionOutcome) -> Int {
+            switch outcome {
+            case .failed: 3
+            case .notAssessed: 2
+            case .passed(let note): note == nil ? 0 : 1
+            }
         }
 
         func elbowsBelowShoulders() -> CriterionResult {
@@ -140,6 +155,13 @@ public enum PoseCriteria {
             return longest
         }
 
+        /// No hip was found while the bar, and with it the plate, sits between the shoulders and the knees.
+        private func isHipBehindPlate(_ pose: PoseFrame, at frame: Int) -> Bool {
+            guard pose.point(.hip) == nil, let barPoint = bar(frame),
+                  let shoulder = pose.point(.shoulder), let knee = pose.point(.knee) else { return false }
+            return barPoint.y > shoulder.y && barPoint.y < knee.y
+        }
+
         /// Runs `assess` on the pose nearest to `frame`, reporting what made the criterion impossible to judge.
         private func judged(_ criterion: IPFCriterion, at frame: Int,
                             _ assess: (PoseFrame) -> CriterionOutcome?) -> CriterionResult {
@@ -152,7 +174,10 @@ public enum PoseCriteria {
                 return CriterionResult(criterion, .notAssessed(reason: String(localized: "Kamera nie z boku", bundle: KitStrings.bundle)))
             }
             guard let outcome = assess(pose) else {
-                return CriterionResult(criterion, .notAssessed(reason: String(localized: "Nie widać sylwetki", bundle: KitStrings.bundle)))
+                let reason = isHipBehindPlate(pose, at: frame)
+                    ? String(localized: "Biodro zasłonięte przez talerz", bundle: KitStrings.bundle)
+                    : String(localized: "Nie widać sylwetki", bundle: KitStrings.bundle)
+                return CriterionResult(criterion, .notAssessed(reason: reason))
             }
             return CriterionResult(criterion, outcome)
         }
