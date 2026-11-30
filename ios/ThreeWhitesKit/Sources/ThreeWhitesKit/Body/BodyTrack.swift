@@ -32,10 +32,10 @@ public struct BodyFrame: Codable, Equatable, Sendable {
 }
 
 public enum BodyTrack {
-    static let marginSeconds = 0.3
+    static let marginSeconds = 0.5
     static let samplesPerSecond = 15.0
 
-    /// Frames sampled for the body: the whole rep, through the lockout, with a little margin on both sides.
+    /// Frames sampled for the body: the whole rep, through the lockout, with the same margin the video is shown with.
     static func frames(for rep: RepPhases, lockout: Int, fps: Double, frameCount: Int) -> [Int] {
         let margin = Int((marginSeconds * fps).rounded())
         let step = max(1, Int((fps / samplesPerSecond).rounded()))

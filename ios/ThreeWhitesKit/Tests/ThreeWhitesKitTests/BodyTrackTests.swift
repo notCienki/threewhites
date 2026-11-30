@@ -23,10 +23,11 @@ import Testing
         #expect(BodyFrame(pose, time: 0, frameSize: size).parts[.head] == BodyPoint(x: 0.1, y: 0.1))
     }
 
+    /// The video starts half a second before the rep, so the body does too.
     @Test func windowCoversTheRepAtAboutFifteenFramesPerSecond() {
         let rep = RepPhases(start: 100, turn: 130, pauseStart: 130, pauseEnd: 130, end: 160)
         let frames = BodyTrack.frames(for: rep, lockout: 170, fps: 30, frameCount: 1000)
-        #expect(frames.first == 91)
+        #expect(frames.first == 85)
         #expect(frames.last.map { $0 >= 170 } == true)
         #expect(zip(frames, frames.dropFirst()).allSatisfy { $1 - $0 == 2 })
     }

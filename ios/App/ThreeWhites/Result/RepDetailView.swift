@@ -13,9 +13,19 @@ struct RepDetailView: View {
         NavigationStack {
             TabView(selection: $selection) {
                 ForEach(analysis.set.reps.indices, id: \.self) { index in
-                    ScrollView {
-                        page(analysis.set.reps[index], index: index)
-                            .padding(16)
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            page(analysis.set.reps[index], index: index)
+                                .padding(16)
+                                .padding(.bottom, 28)
+                        }
+                        #if DEBUG
+                        .task {
+                            guard LaunchOptions().repScroll else { return }
+                            try? await Task.sleep(for: .seconds(1))
+                            proxy.scrollTo("angles", anchor: .top)
+                        }
+                        #endif
                     }
                     .tag(index)
                 }
@@ -76,6 +86,7 @@ private struct RepPage: View {
                                },
                                moments: moments, range: shownRange, time: time) { scrub = VideoSeek($0) }
                 }
+                .id("angles")
                 BodyCard(lift: liftSet.lift, moments: moments,
                          insights: BodyInsights.insights(for: rep, in: analysis.set.reps, lift: liftSet.lift,
                                                          fps: analysis.fps, frameSize: analysis.frameSize)) { scrub = VideoSeek($0) }

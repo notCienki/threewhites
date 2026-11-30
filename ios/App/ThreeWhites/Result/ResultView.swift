@@ -98,6 +98,7 @@ struct ResultView: View {
         }
         .onAppear {
             #if DEBUG
+            applyBodyFixture()
             if let rep = LaunchOptions().openRep, (1...(liftSet.analysis?.set.reps.count ?? 0)).contains(rep) { selectedRep = rep - 1 }
             #endif
             prefill()
@@ -246,6 +247,19 @@ struct ResultView: View {
         await app.session.repick(liftSet)
         if app.session.failure == .videoUnavailable { isVideoMissing = true }
     }
+
+    #if DEBUG
+    private func applyBodyFixture() {
+        guard let url = LaunchOptions().bodyFixture, let stored = liftSet.analysis,
+              let data = try? Data(contentsOf: url), let bodies = try? JSONDecoder().decode([[BodyFrame]].self, from: data),
+              bodies.count == stored.set.reps.count else { return }
+        let reps = zip(stored.set.reps, bodies).map { RepAnalysis(phases: $0.phases, metrics: $0.metrics, verdict: $0.verdict, body: $1) }
+        let set = SetAnalysis(reps: reps, metrics: stored.set.metrics, timeRange: stored.set.timeRange, barPath: stored.set.barPath)
+        liftSet.replaceAnalysis(StoredSetAnalysis(set: set, fps: stored.fps, frameSize: stored.frameSize, notes: stored.notes,
+                                                  trackingConfidence: stored.trackingConfidence, scaleAdjusted: stored.scaleAdjusted))
+        edits += 1
+    }
+    #endif
 
     private func prefill() {
         reps = liftSet.reps

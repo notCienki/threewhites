@@ -14,7 +14,7 @@ struct AngleChart: View {
     @ScaledMetric(relativeTo: .body) private var chartHeight: CGFloat = 150
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 24) {
             HStack(spacing: 14) {
                 ForEach(series, id: \.angle) { item in
                     HStack(spacing: 5) {
