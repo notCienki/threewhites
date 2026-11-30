@@ -52,6 +52,14 @@ import Testing
         #expect(chosen?.joints[.leftKnee] != nil)
     }
 
+    /// On the floor the plate centre sits lower than the ankles Vision finds.
+    @Test func deadlifterSetUpOverTheBarOnTheFloorIsTheLifter() {
+        let lifter = sidePose(frame: 0)
+        let ankle = try! #require(lifter.joints[.leftAnkle])
+        let chosen = PoseExtractor.lifter(among: [lifter], bar: CGPoint(x: ankle.x, y: ankle.y + 25), lift: .deadlift)
+        #expect(chosen != nil)
+    }
+
     @Test func bystanderBesideTheBarIsNotADeadlifter() {
         let bystander = shifted(sidePose(frame: 0), by: -200)
         #expect(PoseExtractor.lifter(among: [bystander], bar: CGPoint(x: 280, y: 410), lift: .deadlift) == nil)

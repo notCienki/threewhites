@@ -38,8 +38,9 @@ public enum PoseExtractor {
             .min { distance($0, to: bar, using: contact) < distance($1, to: bar, using: contact) }
     }
 
-    /// From the side the plate hides the hands, so the deadlifter is the person the bar crosses: between head
-    /// and feet, and at most a fraction of their height in front of the body. The tallest one is nearest the camera.
+    /// From the side the plate hides the hands, so the deadlifter is the person the bar crosses: below the head,
+    /// no further than a fraction of their height in front of the body or below the ankles Vision finds (on the floor
+    /// the plate centre is lower than them). The tallest one is nearest the camera.
     private static func deadlifter(among people: [PoseFrame], bar: CGPoint) -> PoseFrame? {
         people
             .compactMap { person -> (PoseFrame, CGRect)? in
@@ -50,7 +51,7 @@ public enum PoseExtractor {
             }
             .filter { _, body in
                 let reach = maxBarReachOfBodyHeight * body.height
-                return (body.minY...body.maxY).contains(bar.y) && (body.minX - reach...body.maxX + reach).contains(bar.x)
+                return (body.minY...body.maxY + reach).contains(bar.y) && (body.minX - reach...body.maxX + reach).contains(bar.x)
             }
             .max { $0.1.height < $1.1.height }?.0
     }

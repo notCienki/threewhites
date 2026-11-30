@@ -12,6 +12,17 @@
         }
       }
     },
+    "Biodra uciekają w górę przed barkami" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hips rise before the shoulders"
+          }
+        }
+      }
+    },
     "Brak wyprostu łokci" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -118,6 +129,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Knees not locked"
+          }
+        }
+      }
+    },
+    "Pozycja startowa inna niż w 1. powtórzeniu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start position differs from rep 1"
+          }
+        }
+      }
+    },
+    "Pozycja w dole inna niż w 1. powtórzeniu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bottom position differs from rep 1"
           }
         }
       }
