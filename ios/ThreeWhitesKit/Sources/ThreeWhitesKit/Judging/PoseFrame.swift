@@ -16,3 +16,34 @@ public struct PoseFrame: Sendable {
         self.joints = joints
     }
 }
+
+/// A body part on the side facing the camera; seen from the side the far limb is hidden or guessed.
+public enum BodyPart: String, Codable, CodingKeyRepresentable, CaseIterable, Sendable {
+    case head, shoulder, elbow, wrist, hip, knee, ankle
+
+    var joints: (left: Joint, right: Joint) {
+        switch self {
+        case .head: (.leftEar, .rightEar)
+        case .shoulder: (.leftShoulder, .rightShoulder)
+        case .elbow: (.leftElbow, .rightElbow)
+        case .wrist: (.leftWrist, .rightWrist)
+        case .hip: (.leftHip, .rightHip)
+        case .knee: (.leftKnee, .rightKnee)
+        case .ankle: (.leftAnkle, .rightAnkle)
+        }
+    }
+}
+
+extension PoseFrame {
+    /// The side facing the camera: the one with more detected joints.
+    var nearLeft: Bool {
+        let parts = BodyPart.allCases.filter { $0 != .head }
+        return parts.filter { joints[$0.joints.left] != nil }.count >= parts.filter { joints[$0.joints.right] != nil }.count
+    }
+
+    func point(_ part: BodyPart) -> CGPoint? {
+        let preferred = nearLeft ? part.joints.left : part.joints.right
+        let other = nearLeft ? part.joints.right : part.joints.left
+        return joints[preferred] ?? joints[other] ?? (part == .head ? joints[.nose] : nil)
+    }
+}

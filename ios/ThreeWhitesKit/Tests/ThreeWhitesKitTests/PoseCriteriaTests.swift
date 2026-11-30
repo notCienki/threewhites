@@ -71,6 +71,24 @@ import Testing
                             bar: { _ in CGPoint(x: 260, y: 400) }) == .notAssessed(reason: "Biodro zasłonięte przez talerz"))
     }
 
+    /// Vision loses a joint in one frame and finds it in the next; a neighbouring frame still judges the rep.
+    @Test func aJointMissingInOneFrameIsTakenFromTheNext() {
+        let (s, rep) = squatSignalAndRep()
+        var joints = sidePose(frame: rep.turn, hipY: 470).joints
+        joints[.leftKnee] = nil
+        let poses = [PoseFrame(frameIndex: rep.turn, joints: joints), sidePose(frame: rep.turn + 2, hipY: 470)]
+        #expect(poseOutcome(.squatDepth, lift: .squat, signal: s, rep: rep, poses: poses) == .passed(note: nil))
+    }
+
+    /// One noisy frame at the top must not decide the lockout.
+    @Test func kneeLockoutTakesTheMedianAroundTheTop() {
+        let (s, rep) = squatSignalAndRep()
+        let top = PoseCriteria.lockoutFrame(rep, in: s)
+        let poses = [sidePose(frame: rep.start), sidePose(frame: top - 2, kneeAngle: 178),
+                     sidePose(frame: top, kneeAngle: 140), sidePose(frame: top + 2, kneeAngle: 177)]
+        #expect(poseOutcome(.squatKneesLocked, lift: .squat, signal: s, rep: rep, poses: poses) == .passed(note: nil))
+    }
+
     @Test func benchElbowsMustReachShoulderLevel() {
         let s = benchRep(pause: 0.7)
         let rep = RepSegmenter.reps(in: s, lift: .bench)[0]
