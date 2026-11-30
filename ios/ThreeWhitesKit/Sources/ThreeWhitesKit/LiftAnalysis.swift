@@ -50,11 +50,14 @@ public struct RepAnalysis: Codable, Equatable, Sendable {
     public let phases: RepPhases
     public let metrics: RepMetrics
     public let verdict: RepVerdict?
+    /// The lifter's body through the rep; nil for reps analysed before the body was tracked.
+    public let body: [BodyFrame]?
 
-    public init(phases: RepPhases, metrics: RepMetrics, verdict: RepVerdict?) {
+    public init(phases: RepPhases, metrics: RepMetrics, verdict: RepVerdict?, body: [BodyFrame]? = nil) {
         self.phases = phases
         self.metrics = metrics
         self.verdict = verdict
+        self.body = body
     }
 }
 
@@ -102,7 +105,6 @@ public actor LiftAnalyzer {
     static let detectionImages = 6
     static let minRepScore = 0.6
     static let minRepCoverage = 0.8
-    static let deadliftPoseStepSeconds = 0.25
     static let rescaledConfidence = 0.8
     static let seedCheckSeconds = 2.0
     static let minSeedCoverage = 0.1
@@ -169,10 +171,12 @@ public actor LiftAnalyzer {
         if groups.isEmpty { notes.append(.noRepsFound) }
         let confidence = Self.trackingConfidence(groups, points: trajectory.points) * (calibration.adjusted ? Self.rescaledConfidence : 1)
 
-        let poses = options.mode == .ipf
-            ? ((try? await PoseExtractor.poses(reader: reader, frames: Self.poseFrames(reps, lift: options.lift, signal: signal),
-                                               lift: options.lift, nearBar: Self.barPosition(trajectory))) ?? [])
-            : []
+        let bodyFrames = reps.flatMap {
+            BodyTrack.frames(for: $0, lockout: PoseCriteria.lockoutFrame($0, in: signal), fps: signal.fps, frameCount: reader.info.frameCount)
+        }
+        // Pose is best effort: a failing Vision request leaves the rep without a body, not the set without a result.
+        let poses = (try? PoseExtractor.poses(reader: reader, frames: bodyFrames,
+                                              lift: options.lift, nearBar: Self.barPosition(trajectory))) ?? []
         try Task.checkCancellation()
         progress(0.95)
         let frameSize = CGSize(width: reader.info.width, height: reader.info.height)
@@ -182,7 +186,8 @@ public actor LiftAnalyzer {
                 RepAnalysis(phases: rep, metrics: RepMetrics.measure(rep, in: signal, lift: options.lift),
                             verdict: options.mode == .ipf
                                 ? Self.verdict(rep, signal: signal, poses: poses, trajectory: trajectory, lift: options.lift, confidence: confidence)
-                                : nil)
+                                : nil,
+                            body: Self.body(of: rep, poses: poses, signal: signal, frameCount: reader.info.frameCount, frameSize: frameSize))
             }
             let first = group.first?.start ?? 0, last = group.last?.end ?? 0
             return SetAnalysis(reps: analyses,
@@ -270,13 +275,11 @@ public actor LiftAnalyzer {
         return Double(tracked.count) / Double(all.count) * tracked.map(\.score).reduce(0, +) / Double(tracked.count)
     }
 
-    private static func poseFrames(_ reps: [RepPhases], lift: Lift, signal: BarSignal) -> [Int] {
-        let step = max(1, Int(deadliftPoseStepSeconds * signal.fps))
-        let frames = reps.flatMap { rep in
-            [rep.start, rep.turn, rep.end, PoseCriteria.lockoutFrame(rep, in: signal)]
-                + (lift == .deadlift ? Array(Swift.stride(from: rep.start, to: rep.end, by: step)) : [])
-        }
-        return Array(Set(frames)).sorted()
+    private static func body(of rep: RepPhases, poses: [PoseFrame], signal: BarSignal, frameCount: Int, frameSize: CGSize) -> [BodyFrame] {
+        let window = BodyTrack.frames(for: rep, lockout: PoseCriteria.lockoutFrame(rep, in: signal), fps: signal.fps, frameCount: frameCount)
+        guard let first = window.first, let last = window.last else { return [] }
+        return poses.filter { (first...last).contains($0.frameIndex) }
+            .map { BodyFrame($0, time: Double($0.frameIndex) / signal.fps, frameSize: frameSize) }
     }
 
     /// Plate centre per frame, bridging gaps up to the cleaner's limit so a briefly lost plate still identifies the lifter.

@@ -76,7 +76,7 @@ import Testing
         let frames = [rep.start, rep.turn, rep.end]
         let reader = try await VideoFrameReader(url: Recordings.bench6739)
         let bar: (Int) -> CGPoint? = { index in fixture.points[index].map { CGPoint(x: $0.x, y: $0.y) } }
-        let poses = try await PoseExtractor.poses(reader: reader, frames: frames, lift: .bench, nearBar: bar)
+        let poses = try PoseExtractor.poses(reader: reader, frames: frames, lift: .bench, nearBar: bar)
         for pose in poses {
             let barY = bar(pose.frameIndex)?.y ?? 0
             #expect([Joint.leftWrist, .rightWrist].contains { pose.joints[$0].map { abs($0.y - barY) < 60 } ?? false })

@@ -11,17 +11,16 @@ public enum PoseExtractor {
     static let maxBarReachOfBodyHeight = 0.2
 
     /// Poses of the lifter in `frames`, in analysis-frame pixels; frames where nobody is found are skipped.
-    nonisolated(nonsending) public static func poses(reader: VideoFrameReader, frames: [Int], lift: Lift,
-                             nearBar: (Int) -> CGPoint?) async throws -> [PoseFrame] {
+    public static func poses(reader: VideoFrameReader, frames: [Int], lift: Lift,
+                             nearBar: (Int) -> CGPoint?) throws -> [PoseFrame] {
         var result: [PoseFrame] = []
-        for index in frames {
-            let image = try await reader.color(at: index)
+        try reader.readOriented(frames: frames) { frame in
             let request = VNDetectHumanBodyPoseRequest()
-            try VNImageRequestHandler(cgImage: image).perform([request])
+            try VNImageRequestHandler(cvPixelBuffer: frame.buffer, orientation: frame.orientation).perform([request])
             let people = try (request.results ?? []).map {
-                try pose(of: $0, frameIndex: index, width: reader.info.width, height: reader.info.height)
+                try pose(of: $0, frameIndex: frame.index, width: reader.info.width, height: reader.info.height)
             }
-            if let lifter = lifter(among: people, bar: nearBar(index), lift: lift) { result.append(lifter) }
+            if let lifter = lifter(among: people, bar: nearBar(frame.index), lift: lift) { result.append(lifter) }
         }
         return result
     }
