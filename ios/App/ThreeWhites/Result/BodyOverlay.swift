@@ -48,8 +48,10 @@ enum BodyOverlay {
                 .foregroundStyle(.white))
             let textSize = text.measure(in: size)
             let boxSize = CGSize(width: textSize.width + 14, height: textSize.height + 6)
-            // Outside the angle, on the line that halves it, so the label stays with its joint.
-            let direction = unit(CGPoint(x: -(unit(a - vertex).x + unit(b - vertex).x), y: -(unit(a - vertex).y + unit(b - vertex).y)))
+            // On the line that halves the angle, so the label stays with its joint: outside a joint's angle,
+            // but inside the torso's lean, which would otherwise land by the shins.
+            let halving = CGPoint(x: unit(a - vertex).x + unit(b - vertex).x, y: unit(a - vertex).y + unit(b - vertex).y)
+            let direction = unit(angle == .torso ? halving : CGPoint(x: -halving.x, y: -halving.y))
             let distance = radius + 8 + boxSize.width / 2
             var box = CGRect(x: vertex.x + direction.x * distance - boxSize.width / 2,
                              y: vertex.y + direction.y * distance - boxSize.height / 2,
