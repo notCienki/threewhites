@@ -35,6 +35,8 @@ struct LaunchOptions {
     let sampleDraft: Bool
     /// Debug builds only: where the plate tap screen is tapped by itself (analysis pixels, "x,y"), for demos on the simulator.
     let tapPlate: CGPoint?
+    /// Debug builds only: the rep (1-based) whose details open by themselves on the result.
+    let openRep: Int?
 
     init(defaults: UserDefaults = .standard) {
         sampleData = defaults.bool(forKey: "sampleData")
@@ -46,11 +48,13 @@ struct LaunchOptions {
             let parts = text.split(separator: ",").compactMap { Double($0) }
             return parts.count == 2 ? CGPoint(x: parts[0], y: parts[1]) : nil
         }
+        openRep = defaults.object(forKey: "openRep") == nil ? nil : defaults.integer(forKey: "openRep")
         #else
         analyse = nil
         openLatest = false
         sampleDraft = false
         tapPlate = nil
+        openRep = nil
         #endif
         colorScheme = switch defaults.string(forKey: "theme") {
         case "dark": .dark

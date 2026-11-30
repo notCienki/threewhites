@@ -97,6 +97,9 @@ struct ResultView: View {
             Text("Wyniki tej serii nie trafią do historii. \(RecordingFate.text(for: liftSet.video))")
         }
         .onAppear {
+            #if DEBUG
+            if let rep = LaunchOptions().openRep, (1...(liftSet.analysis?.set.reps.count ?? 0)).contains(rep) { selectedRep = rep - 1 }
+            #endif
             prefill()
             insights = TechniqueInsights.sentences(for: liftSet, history: app.savedSets())
         }
