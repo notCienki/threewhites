@@ -43,6 +43,28 @@ import Testing
         #expect(PoseExtractor.lifter(among: [spotter], bar: CGPoint(x: 87, y: 493), lift: .bench) == nil)
     }
 
+    /// Seen from the side the plate covers the hands, so a deadlifter is found by the bar lying across the body.
+    @Test func deadlifterWithHandsBehindThePlateIsTheLifter() {
+        var joints = sidePose(frame: 0).joints
+        joints[.leftWrist] = nil
+        let lifter = PoseFrame(frameIndex: 0, joints: joints)
+        let chosen = PoseExtractor.lifter(among: [lifter], bar: CGPoint(x: 280, y: 410), lift: .deadlift)
+        #expect(chosen?.joints[.leftKnee] != nil)
+    }
+
+    @Test func bystanderBesideTheBarIsNotADeadlifter() {
+        let bystander = shifted(sidePose(frame: 0), by: -200)
+        #expect(PoseExtractor.lifter(among: [bystander], bar: CGPoint(x: 280, y: 410), lift: .deadlift) == nil)
+    }
+
+    @Test func deadlifterIsTheBodyTheBarCrossesNotTheOneBehind() {
+        let lifter = sidePose(frame: 0)
+        let behind = PoseFrame(frameIndex: 0, joints: [.nose: CGPoint(x: 270, y: 380), .leftWrist: CGPoint(x: 285, y: 412),
+                                                       .leftAnkle: CGPoint(x: 275, y: 440)])
+        let chosen = PoseExtractor.lifter(among: [behind, lifter], bar: CGPoint(x: 280, y: 410), lift: .deadlift)
+        #expect(chosen?.joints.count == lifter.joints.count)
+    }
+
     @Test func nobodyMeansNoPose() {
         #expect(PoseExtractor.lifter(among: [], bar: CGPoint(x: 1, y: 1), lift: .deadlift) == nil)
     }

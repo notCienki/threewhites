@@ -8,6 +8,7 @@ public enum PoseExtractor {
     static let horizontalWeight = 0.1
     static let maxContactDistance = 60.0
     static let maxShoulderAboveBarOnBench = 40.0
+    static let maxBarReachOfBodyHeight = 0.2
 
     /// Poses of the lifter in `frames`, in analysis-frame pixels; frames where nobody is found are skipped.
     nonisolated(nonsending) public static func poses(reader: VideoFrameReader, frames: [Int], lift: Lift,
@@ -25,16 +26,34 @@ public enum PoseExtractor {
         return result
     }
 
-    /// The person whose hands (bench, deadlift) or shoulders (squat) are at the height of the bar;
+    /// The person whose hands (bench) or shoulders (squat) are at the height of the bar, or whom it crosses (deadlift);
     /// nobody when the bar is unknown, since a bystander must never be judged. Seen from the side the bar is
     /// horizontal and tracked at the plate, so only the vertical distance says who holds it.
     static func lifter(among people: [PoseFrame], bar: CGPoint?, lift: Lift) -> PoseFrame? {
         guard let bar else { return nil }
+        if lift == .deadlift { return deadlifter(among: people, bar: bar) }
         let contact: [Joint] = lift == .squat ? [.leftShoulder, .rightShoulder] : [.leftWrist, .rightWrist]
         return people
             .filter { distance($0, to: bar, using: contact) <= maxContactDistance }
             .filter { lift != .bench || !isStandingOver(bar, $0) }
             .min { distance($0, to: bar, using: contact) < distance($1, to: bar, using: contact) }
+    }
+
+    /// From the side the plate hides the hands, so the deadlifter is the person the bar crosses: between head
+    /// and feet, and at most a fraction of their height in front of the body. The tallest one is nearest the camera.
+    private static func deadlifter(among people: [PoseFrame], bar: CGPoint) -> PoseFrame? {
+        people
+            .compactMap { person -> (PoseFrame, CGRect)? in
+                let points = Array(person.joints.values)
+                guard let minX = points.map(\.x).min(), let maxX = points.map(\.x).max(),
+                      let minY = points.map(\.y).min(), let maxY = points.map(\.y).max() else { return nil }
+                return (person, CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY))
+            }
+            .filter { _, body in
+                let reach = maxBarReachOfBodyHeight * body.height
+                return (body.minY...body.maxY).contains(bar.y) && (body.minX - reach...body.maxX + reach).contains(bar.x)
+            }
+            .max { $0.1.height < $1.1.height }?.0
     }
 
     /// A bench presser lies under the bar; someone whose shoulders are well above it is standing next to it.
