@@ -27,6 +27,16 @@
         }
       }
     },
+    "Biodro" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hip"
+          }
+        }
+      }
+    },
     "Gotowe do nagrania" : {
       "localizations" : {
         "en" : {
@@ -65,6 +75,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Gryf jechał w poziomie więcej niż zwykle: %1$@ (zwykle %2$@)."
+          }
+        }
+      }
+    },
+    "Kolano" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Knee"
           }
         }
       }
@@ -145,6 +165,16 @@
         }
       }
     },
+    "Tułów" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Torso"
+          }
+        }
+      }
+    },
     "Ustaw telefon z boku zawodnika" : {
       "localizations" : {
         "en" : {
@@ -209,6 +239,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Zacięcie wyżej niż zwykle: %1$@ nad dołem (zwykle %2$@)."
+          }
+        }
+      }
+    },
+    "Łokieć" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elbow"
           }
         }
       }

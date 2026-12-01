@@ -52,8 +52,12 @@ struct ResultView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Button("Udostępnij film z torem gryfu", systemImage: "square.and.arrow.up", action: shareVideo)
+                        Button("Udostępnij film z torem gryfu", systemImage: "square.and.arrow.up") { shareVideo(.path) }
                             .disabled(isRenderingVideo)
+                        if ShareOverlay.canShowBody(liftSet) {
+                            Button("Udostępnij film z kątami", systemImage: "figure.strengthtraining.traditional") { shareVideo(.body) }
+                                .disabled(isRenderingVideo)
+                        }
                         if isSaved || count == 1 {
                             Button("Popraw talerz", systemImage: "scope") { Task { await repick() } }
                         }
@@ -219,13 +223,13 @@ struct ResultView: View {
     }
 
     /// Renders the set's clip with the bar path and result, then offers it to share.
-    private func shareVideo() {
+    private func shareVideo(_ content: ShareContent) {
         isRenderingVideo = true
         Task {
             defer { isRenderingVideo = false }
             guard let source = await app.recordings.url(for: liftSet.video),
                   let duration = try? await AVURLAsset(url: source).load(.duration).seconds,
-                  let overlay = ShareOverlay(set: liftSet, videoDuration: duration) else { return }
+                  let overlay = ShareOverlay(set: liftSet, videoDuration: duration, showing: content) else { return }
             let name = "ThreeWhites-\(liftSet.lift.rawValue)-\(Int(liftSet.date.timeIntervalSince1970)).mp4"
             let output = FileManager.default.temporaryDirectory.appendingPathComponent(name)
             guard (try? await ShareVideoRenderer.render(source: source, overlay: overlay, to: output)) != nil else { return }

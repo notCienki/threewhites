@@ -237,6 +237,16 @@
         }
       }
     },
+    "Udostępnij film z kątami" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share video with angles"
+          }
+        }
+      }
+    },
     "Wykres kątów w czasie powtórzenia" : {
       "localizations" : {
         "en" : {
