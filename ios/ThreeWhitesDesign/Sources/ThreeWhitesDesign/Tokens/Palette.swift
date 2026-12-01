@@ -24,6 +24,8 @@ public enum TWTheme: Sendable, CaseIterable {
 public enum TWColorToken: CaseIterable, Sendable {
     case background, surface, text, textSecondary, line, lightOff, lightOn
     case zoneFast, zoneHeavy, zoneNearFailure, plateGreen
+    /// Joint angles only: hues kept clear of the speed zones and the IPF plate colors.
+    case bodyKnee, bodyHip, bodyTorso
 }
 
 public enum TWPalette {
@@ -54,7 +56,15 @@ public enum TWPalette {
         case .zoneHeavy: (0xA98118, 0xE3B53B)
         case .zoneNearFailure: (0xC8323F, 0xC8323F)
         case .plateGreen: (0x3C7F55, 0x3C7F55)
+        case .bodyKnee: (0xB8338F, 0xFF7AD1)
+        case .bodyHip: (0x8A4FD0, 0xB39BFF)
+        case .bodyTorso: (0x0F8C8C, 0x4FD8E0)
         }
+    }
+
+    /// Over video the bright variant reads best, whatever the app's theme.
+    public static func videoRGB(_ token: TWColorToken) -> RGB {
+        rgb(token, .dark)
     }
 }
 

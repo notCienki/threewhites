@@ -69,6 +69,14 @@ extension BodyAngle {
         }
     }
 
+    var token: TWColorToken {
+        switch self {
+        case .knee, .elbow: .bodyKnee
+        case .hip: .bodyHip
+        case .torso: .bodyTorso
+        }
+    }
+
     /// The joint the angle is drawn at.
     var vertex: BodyPart {
         switch self {

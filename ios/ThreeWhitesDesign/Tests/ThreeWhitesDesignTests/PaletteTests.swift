@@ -51,3 +51,34 @@ func dataColorsMeetGraphicsContrast(theme: TWTheme) {
         _ = TWPalette.rgb(token, .dark)
     }
 }
+
+private let bodyTokens: [TWColorToken] = [.bodyKnee, .bodyHip, .bodyTorso]
+
+/// Joint-angle lines and arcs must read on the app's backgrounds in both themes.
+@Test(arguments: [TWTheme.light, .dark])
+func bodyColorsMeetGraphicsContrast(theme: TWTheme) {
+    for token in bodyTokens {
+        for surface in [TWColorToken.background, .surface] {
+            #expect(contrastRatio(TWPalette.rgb(token, theme), TWPalette.rgb(surface, theme)) >= 3.0)
+        }
+    }
+}
+
+/// Body colors must never be mistaken for a speed zone or a plate color.
+@Test(arguments: [TWTheme.light, .dark])
+func bodyColorsStayApartFromSpeedAndPlateColors(theme: TWTheme) {
+    func distance(_ a: RGB, _ b: RGB) -> Double { ((a.r - b.r) * (a.r - b.r) + (a.g - b.g) * (a.g - b.g) + (a.b - b.b) * (a.b - b.b)).squareRoot() }
+    for token in bodyTokens {
+        for other in [TWColorToken.zoneFast, .zoneHeavy, .zoneNearFailure, .plateGreen] + bodyTokens.filter({ $0 != token }) {
+            #expect(distance(TWPalette.rgb(token, theme), TWPalette.rgb(other, theme)) > 0.25, "\(token) vs \(other)")
+        }
+    }
+}
+
+/// Over video the bright variant is used whatever the app's theme, so it must stand out from a dark label pill.
+@Test func bodyColorsOnVideoAreTheBrightOnes() {
+    for token in bodyTokens {
+        #expect(TWPalette.videoRGB(token) == TWPalette.rgb(token, .dark))
+        #expect(contrastRatio(TWPalette.videoRGB(token), RGB(hex: 0x000000)) >= 7.0)
+    }
+}

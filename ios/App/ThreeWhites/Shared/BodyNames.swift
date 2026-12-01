@@ -12,9 +12,24 @@ extension BodyAngle {
         }
     }
 
-    /// Angles are told apart by line style, not hue: in the brand blue and yellow mean speed zones only.
-    var stroke: Color { self == .torso ? Color.tw(.textSecondary) : Color.tw(.text) }
+    /// Body colors are kept for angles alone, apart from the speed zones and plate colors.
+    var token: TWColorToken {
+        switch self {
+        case .knee, .elbow: .bodyKnee
+        case .hip: .bodyHip
+        case .torso: .bodyTorso
+        }
+    }
 
+    var stroke: Color { Color.tw(token) }
+
+    /// The bright variant, for drawing over video.
+    var videoColor: Color {
+        let rgb = TWPalette.videoRGB(token)
+        return Color(red: rgb.r, green: rgb.g, blue: rgb.b)
+    }
+
+    /// The hip line is also dashed, so lines stay apart for color-blind eyes and in grayscale.
     var dash: [CGFloat] { self == .hip ? [5, 3] : [] }
 
     /// The joint the angle is drawn at on the video.

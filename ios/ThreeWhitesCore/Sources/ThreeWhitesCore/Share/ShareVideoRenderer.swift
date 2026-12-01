@@ -142,7 +142,9 @@ struct OverlayPainter: Sendable {
             var sweep = atan2(ends.1.y - vertex.y, ends.1.x - vertex.x) - start
             if sweep > .pi { sweep -= 2 * .pi }
             if sweep < -.pi { sweep += 2 * .pi }
-            for (width, color) in [(5 * scale, CGColor(gray: 0, alpha: 0.35)), (3 * scale, CGColor(gray: 1, alpha: 1))] {
+            let rgb = TWPalette.videoRGB(angle.token)
+            let tint = CGColor(red: rgb.r, green: rgb.g, blue: rgb.b, alpha: 1)
+            for (width, color) in [(5 * scale, CGColor(gray: 0, alpha: 0.35)), (3 * scale, tint)] {
                 context.addArc(center: vertex, radius: radius, startAngle: start, endAngle: start + sweep, clockwise: sweep < 0)
                 context.setStrokeColor(color)
                 context.setLineWidth(width)
@@ -152,7 +154,7 @@ struct OverlayPainter: Sendable {
             context.setLineDash(phase: 0, lengths: [])
             let text = "\(angle.shareTitle) \(Int(degrees.rounded()))°"
             let textWidth = textWidth(text, size: labelSize, emphasized: true)
-            let box = CGSize(width: textWidth + 14 * scale, height: labelSize + 8 * scale)
+            let box = CGSize(width: textWidth + 26 * scale, height: labelSize + 8 * scale)
             let a = unit(CGPoint(x: ends.0.x - vertex.x, y: ends.0.y - vertex.y))
             let b = unit(CGPoint(x: ends.1.x - vertex.x, y: ends.1.y - vertex.y))
             let halving = CGPoint(x: a.x + b.x, y: a.y + b.y)
@@ -167,8 +169,10 @@ struct OverlayPainter: Sendable {
             context.setFillColor(CGColor(gray: 0, alpha: 0.6))
             context.addPath(CGPath(roundedRect: rect, cornerWidth: rect.height / 2, cornerHeight: rect.height / 2, transform: nil))
             context.fillPath()
+            context.setFillColor(tint)
+            context.fillEllipse(in: CGRect(x: rect.minX + 8 * scale, y: rect.midY - 3.5 * scale, width: 7 * scale, height: 7 * scale))
             drawText(text, in: context, size: labelSize, emphasized: true,
-                     at: CGPoint(x: rect.minX + 7 * scale, y: rect.midY + labelSize * 0.35), opacity: 1)
+                     at: CGPoint(x: rect.minX + 19 * scale, y: rect.midY + labelSize * 0.35), opacity: 1)
         }
     }
 
