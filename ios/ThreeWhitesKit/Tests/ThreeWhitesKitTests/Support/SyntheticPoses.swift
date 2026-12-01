@@ -40,3 +40,9 @@ func poseOutcome(_ criterion: IPFCriterion, lift: Lift, signal: BarSignal, rep: 
     PoseCriteria.evaluate(lift: lift, rep: rep, signal: signal, poses: poses, bar: bar)
         .first { $0.criterion == criterion }?.outcome
 }
+
+extension PoseFrame {
+    func guessing(_ joints: Set<Joint>) -> PoseFrame {
+        PoseFrame(frameIndex: frameIndex, joints: self.joints, guessed: joints)
+    }
+}

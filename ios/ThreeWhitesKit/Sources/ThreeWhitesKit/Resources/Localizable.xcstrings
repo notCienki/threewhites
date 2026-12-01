@@ -133,6 +133,17 @@
         }
       }
     },
+    "Nogi zasłonięte przez talerz" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legs hidden by the plate"
+          }
+        }
+      }
+    },
     "Pozycja startowa inna niż w 1. powtórzeniu" : {
       "extractionState" : "manual",
       "localizations" : {

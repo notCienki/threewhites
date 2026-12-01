@@ -62,7 +62,7 @@ public enum PoseCriteria {
         var lockout: Int { PoseCriteria.lockoutFrame(rep, in: signal) }
 
         func squatDepth() -> CriterionResult {
-            judged(.squatDepth, at: rep.turn) { p in
+            judged(.squatDepth, at: rep.turn, onLegs: true) { p in
                 guard let hip = p.point(.hip), let knee = p.point(.knee) else { return nil }
                 let margin = (hip.y - knee.y) * signal.metersPerPixel
                 if margin < 0 {
@@ -74,17 +74,29 @@ public enum PoseCriteria {
         }
 
         /// The worst look wins: a fault, then a look that could not be judged, then a borderline one.
+        /// Legs Vision only guessed (behind the plate) may show a lockout but never fail it.
         func kneesLocked(_ criterion: IPFCriterion, at frames: [Int]) -> CriterionResult {
+            let legs: [BodyPart] = [.hip, .knee, .ankle]
             let checks = frames.map { frame in
-                judgedMedian(criterion, at: frame, measure: { $0.angle(.hip, .knee, .ankle) }) { angle in
-                    if angle >= lockedKneeAngle { return .passed(note: nil) }
-                    if angle >= borderlineKneeAngle {
-                        return .passed(note: String(localized: "Wyprost kolan na granicy", bundle: KitStrings.bundle))
-                    }
-                    return .failed(reason: String(localized: "Kolana nie zablokowane", bundle: KitStrings.bundle))
+                let seen = judgedMedian(criterion, at: frame, measure: { pose in
+                    legs.contains(where: pose.isGuessed) ? nil : pose.angle(.hip, .knee, .ankle)
+                }, kneeOutcome)
+                guard case .notAssessed = seen.outcome else { return seen }
+                let guessed = judgedMedian(criterion, at: frame, measure: { $0.angle(.hip, .knee, .ankle) }, kneeOutcome)
+                if case .failed = guessed.outcome {
+                    return CriterionResult(criterion, .notAssessed(reason: String(localized: "Nogi zasłonięte przez talerz", bundle: KitStrings.bundle)))
                 }
+                return guessed
             }
             return checks.max { severity($0.outcome) < severity($1.outcome) } ?? CriterionResult(criterion, .passed(note: nil))
+        }
+
+        private func kneeOutcome(_ angle: Double) -> CriterionOutcome {
+            if angle >= lockedKneeAngle { return .passed(note: nil) }
+            if angle >= borderlineKneeAngle {
+                return .passed(note: String(localized: "Wyprost kolan na granicy", bundle: KitStrings.bundle))
+            }
+            return .failed(reason: String(localized: "Kolana nie zablokowane", bundle: KitStrings.bundle))
         }
 
         private func severity(_ outcome: CriterionOutcome) -> Int {
@@ -128,7 +140,7 @@ public enum PoseCriteria {
             guard let stall = stall() else { return CriterionResult(.deadliftNoThighSupport, .passed(note: nil)) }
             let middle = (stall.lowerBound + stall.upperBound) / 2
             let tolerance = max(3, Int(0.1 * signal.fps))
-            return judged(.deadliftNoThighSupport, at: middle) { p in
+            return judged(.deadliftNoThighSupport, at: middle, onLegs: true) { p in
                 guard let hip = p.point(.hip), let knee = p.point(.knee), let barPoint = bar(middle) else { return nil }
                 guard barPoint.y > min(hip.y, knee.y), barPoint.y < max(hip.y, knee.y) else { return .passed(note: nil) }
                 let angles = poses.filter { ($0.frameIndex >= stall.lowerBound - tolerance) && $0.frameIndex <= stall.upperBound }
@@ -171,13 +183,23 @@ public enum PoseCriteria {
         }
 
         /// Runs `assess` on the nearest pose that can answer it, reporting what made the criterion impossible to judge.
-        private func judged(_ criterion: IPFCriterion, at frame: Int,
+        /// A criterion judged `onLegs` fails only on legs Vision actually saw, not on legs it guessed behind the plate.
+        private func judged(_ criterion: IPFCriterion, at frame: Int, onLegs: Bool = false,
                             _ assess: (PoseFrame) -> CriterionOutcome?) -> CriterionResult {
             let candidates = sidePoses(near: frame, within: nearbySeconds)
-            guard let outcome = candidates.lazy.compactMap(assess).first else {
-                return CriterionResult(criterion, .notAssessed(reason: unjudgedReason(at: frame, sidePoses: candidates)))
+            var failedOnGuess = false
+            for pose in candidates {
+                guard let outcome = assess(pose) else { continue }
+                if case .failed = outcome, onLegs, [BodyPart.hip, .knee, .ankle].contains(where: pose.isGuessed) {
+                    failedOnGuess = true
+                    continue
+                }
+                return CriterionResult(criterion, outcome)
             }
-            return CriterionResult(criterion, outcome)
+            let reason = failedOnGuess
+                ? String(localized: "Nogi zasłonięte przez talerz", bundle: KitStrings.bundle)
+                : unjudgedReason(at: frame, sidePoses: candidates)
+            return CriterionResult(criterion, .notAssessed(reason: reason))
         }
 
         /// Judges the median of `measure` over the poses around `frame`, so a single noisy frame cannot decide.

@@ -73,6 +73,14 @@ import Testing
         #expect(chosen?.joints.count == lifter.joints.count)
     }
 
+    /// Legs hidden behind the plate come back with low confidence; they are kept, marked as guessed.
+    @Test func legsAreKeptAsGuessesWhenVisionIsUnsure() {
+        #expect(PoseExtractor.reading(.leftKnee, confidence: 0.5) == .seen)
+        #expect(PoseExtractor.reading(.leftKnee, confidence: 0.15) == .guessed)
+        #expect(PoseExtractor.reading(.leftKnee, confidence: 0.05) == nil)
+        #expect(PoseExtractor.reading(.leftWrist, confidence: 0.15) == nil)
+    }
+
     @Test func nobodyMeansNoPose() {
         #expect(PoseExtractor.lifter(among: [], bar: CGPoint(x: 1, y: 1), lift: .deadlift) == nil)
     }

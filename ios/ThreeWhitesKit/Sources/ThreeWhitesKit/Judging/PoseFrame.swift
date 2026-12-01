@@ -10,10 +10,13 @@ public enum Joint: Sendable {
 public struct PoseFrame: Sendable {
     public let frameIndex: Int
     public let joints: [Joint: CGPoint]
+    /// Joints Vision reported with low confidence, typically legs behind the plate: fine to draw, not to fail a lift on.
+    public let guessed: Set<Joint>
 
-    public init(frameIndex: Int, joints: [Joint: CGPoint]) {
+    public init(frameIndex: Int, joints: [Joint: CGPoint], guessed: Set<Joint> = []) {
         self.frameIndex = frameIndex
         self.joints = joints
+        self.guessed = guessed
     }
 }
 
@@ -42,8 +45,17 @@ extension PoseFrame {
     }
 
     func point(_ part: BodyPart) -> CGPoint? {
+        joint(for: part).flatMap { joints[$0] }
+    }
+
+    func isGuessed(_ part: BodyPart) -> Bool {
+        joint(for: part).map { guessed.contains($0) } ?? false
+    }
+
+    /// The joint that stands for `part`: the near side's, else the far side's.
+    private func joint(for part: BodyPart) -> Joint? {
         let preferred = nearLeft ? part.joints.left : part.joints.right
         let other = nearLeft ? part.joints.right : part.joints.left
-        return joints[preferred] ?? joints[other] ?? (part == .head ? joints[.nose] : nil)
+        return [preferred, other, part == .head ? .nose : nil].compactMap { $0 }.first { joints[$0] != nil }
     }
 }

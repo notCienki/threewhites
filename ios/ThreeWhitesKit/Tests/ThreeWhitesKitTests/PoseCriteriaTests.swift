@@ -89,6 +89,32 @@ import Testing
         #expect(poseOutcome(.squatKneesLocked, lift: .squat, signal: s, rep: rep, poses: poses) == .passed(note: nil))
     }
 
+    /// Behind the plate Vision only guesses the legs: a guess may show a lockout but never fail one.
+    @Test func guessedLegsCannotFailTheLockout() {
+        let (s, rep) = squatSignalAndRep()
+        let top = PoseCriteria.lockoutFrame(rep, in: s)
+        let guessed: Set<Joint> = [.leftHip, .leftKnee, .leftAnkle]
+        let bent = [sidePose(frame: rep.start), sidePose(frame: top, kneeAngle: 140).guessing(guessed)]
+        #expect(poseOutcome(.squatKneesLocked, lift: .squat, signal: s, rep: rep, poses: bent)
+                == .notAssessed(reason: "Nogi zasłonięte przez talerz"))
+        let straight = [sidePose(frame: rep.start), sidePose(frame: top, kneeAngle: 178).guessing(guessed)]
+        #expect(poseOutcome(.squatKneesLocked, lift: .squat, signal: s, rep: rep, poses: straight) == .passed(note: nil))
+    }
+
+    @Test func guessedLegsCannotFailTheDepth() {
+        let (s, rep) = squatSignalAndRep()
+        let poses = [sidePose(frame: rep.turn, hipY: 420, kneeY: 450).guessing([.leftHip])]
+        #expect(poseOutcome(.squatDepth, lift: .squat, signal: s, rep: rep, poses: poses)
+                == .notAssessed(reason: "Nogi zasłonięte przez talerz"))
+    }
+
+    @Test func seenLegsStillFailTheLockout() {
+        let (s, rep) = squatSignalAndRep()
+        let top = PoseCriteria.lockoutFrame(rep, in: s)
+        let poses = [sidePose(frame: rep.start), sidePose(frame: top, kneeAngle: 140)]
+        #expect(isFailed(poseOutcome(.squatKneesLocked, lift: .squat, signal: s, rep: rep, poses: poses)))
+    }
+
     @Test func benchElbowsMustReachShoulderLevel() {
         let s = benchRep(pause: 0.7)
         let rep = RepSegmenter.reps(in: s, lift: .bench)[0]

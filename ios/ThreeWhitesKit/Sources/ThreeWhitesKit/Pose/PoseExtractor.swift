@@ -5,6 +5,19 @@ import Vision
 /// Finds the lifter's body joints in selected frames with Vision.
 public enum PoseExtractor {
     static let minJointConfidence: Float = 0.3
+    /// Behind the plate Vision still places the legs, with low confidence; such joints are kept as guesses.
+    static let minGuessConfidence: Float = 0.1
+    /// A leg near the plate is easily misplaced even at middling confidence; only a sure one may fail a lift.
+    static let minSeenLegConfidence: Float = 0.5
+    private static let legs: Set<Joint> = [.leftHip, .rightHip, .leftKnee, .rightKnee, .leftAnkle, .rightAnkle]
+
+    enum JointReading { case seen, guessed }
+
+    static func reading(_ joint: Joint, confidence: Float) -> JointReading? {
+        guard legs.contains(joint) else { return confidence >= minJointConfidence ? .seen : nil }
+        if confidence >= minSeenLegConfidence { return .seen }
+        return confidence >= minGuessConfidence ? .guessed : nil
+    }
     static let horizontalWeight = 0.1
     static let maxContactDistance = 60.0
     static let maxShoulderAboveBarOnBench = 40.0
@@ -76,10 +89,12 @@ public enum PoseExtractor {
     private static func pose(of observation: VNHumanBodyPoseObservation, frameIndex: Int, width: Int, height: Int) throws -> PoseFrame {
         let points = try observation.recognizedPoints(.all)
         var joints: [Joint: CGPoint] = [:]
+        var guessed: Set<Joint> = []
         for (name, joint) in names {
-            guard let point = points[name], point.confidence >= minJointConfidence else { continue }
+            guard let point = points[name], let reading = reading(joint, confidence: point.confidence) else { continue }
             joints[joint] = CGPoint(x: point.location.x * Double(width), y: (1 - point.location.y) * Double(height))
+            if reading == .guessed { guessed.insert(joint) }
         }
-        return PoseFrame(frameIndex: frameIndex, joints: joints)
+        return PoseFrame(frameIndex: frameIndex, joints: joints, guessed: guessed)
     }
 }
