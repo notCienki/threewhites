@@ -5,19 +5,29 @@ import Foundation
 public enum PoseCriteria {
     static let sideViewShoulderRatio = 0.35
     static let borderlineDepth = 0.015
-    static let lockedKneeAngle = 170.0
+    static let lockedKneeAngle = 165.0
+    static let borderlineKneeAngle = 155.0
     static let lockedElbowAngle = 165.0
     static let supportStallSeconds = 0.25
     static let hitchKneeDrop = 10.0
     static let stillSpeed = 0.04
+    static let nearbySeconds = 0.1
+    static let medianWindowSeconds = 0.2
 
     public static func isSideView(_ pose: PoseFrame) -> Bool {
         let shoulders = [pose.joints[.leftShoulder], pose.joints[.rightShoulder]].compactMap { $0 }
-        let hips = [pose.joints[.leftHip], pose.joints[.rightHip]].compactMap { $0 }
-        guard let shoulder = shoulders.first, let hip = hips.first else { return false }
+        guard let shoulder = shoulders.first, let torso = torsoLength(pose, from: shoulder) else { return false }
         guard shoulders.count == 2 else { return true }
-        let torso = hypot(shoulder.x - hip.x, shoulder.y - hip.y)
         return abs(shoulders[0].x - shoulders[1].x) < sideViewShoulderRatio * torso
+    }
+
+    /// Shoulder to hip, or half of shoulder to knee when the plate hides the hip.
+    private static func torsoLength(_ pose: PoseFrame, from shoulder: CGPoint) -> Double? {
+        if let hip = pose.joints[.leftHip] ?? pose.joints[.rightHip] {
+            return hypot(shoulder.x - hip.x, shoulder.y - hip.y)
+        }
+        guard let knee = pose.joints[.leftKnee] ?? pose.joints[.rightKnee] else { return nil }
+        return hypot(shoulder.x - knee.x, shoulder.y - knee.y) / 2
     }
 
     static let topHoldSeconds = 0.5
@@ -52,7 +62,7 @@ public enum PoseCriteria {
         var lockout: Int { PoseCriteria.lockoutFrame(rep, in: signal) }
 
         func squatDepth() -> CriterionResult {
-            judged(.squatDepth, at: rep.turn) { p in
+            judged(.squatDepth, at: rep.turn, onLegs: true) { p in
                 guard let hip = p.point(.hip), let knee = p.point(.knee) else { return nil }
                 let margin = (hip.y - knee.y) * signal.metersPerPixel
                 if margin < 0 {
@@ -63,20 +73,38 @@ public enum PoseCriteria {
             }
         }
 
+        /// The worst look wins: a fault, then a look that could not be judged, then a borderline one.
+        /// Legs Vision only guessed (behind the plate) may show a lockout but never fail it.
         func kneesLocked(_ criterion: IPFCriterion, at frames: [Int]) -> CriterionResult {
-            var result = CriterionResult(criterion, .passed(note: nil))
-            for frame in frames {
-                let check = judged(criterion, at: frame) { p in
-                    guard let angle = p.angle(.hip, .knee, .ankle) else { return nil }
-                    return angle >= lockedKneeAngle
-                        ? .passed(note: nil)
-                        : .failed(reason: String(localized: "Kolana nie zablokowane", bundle: KitStrings.bundle))
+            let legs: [BodyPart] = [.hip, .knee, .ankle]
+            let checks = frames.map { frame in
+                let seen = judgedMedian(criterion, at: frame, measure: { pose in
+                    legs.contains(where: pose.isGuessed) ? nil : pose.angle(.hip, .knee, .ankle)
+                }, kneeOutcome)
+                guard case .notAssessed = seen.outcome else { return seen }
+                let guessed = judgedMedian(criterion, at: frame, measure: { $0.angle(.hip, .knee, .ankle) }, kneeOutcome)
+                if case .failed = guessed.outcome {
+                    return CriterionResult(criterion, .notAssessed(reason: String(localized: "Nogi zasłonięte przez talerz", bundle: KitStrings.bundle)))
                 }
-                if case .passed = check.outcome { continue }
-                result = check
-                if case .failed = check.outcome { break }
+                return guessed
             }
-            return result
+            return checks.max { severity($0.outcome) < severity($1.outcome) } ?? CriterionResult(criterion, .passed(note: nil))
+        }
+
+        private func kneeOutcome(_ angle: Double) -> CriterionOutcome {
+            if angle >= lockedKneeAngle { return .passed(note: nil) }
+            if angle >= borderlineKneeAngle {
+                return .passed(note: String(localized: "Wyprost kolan na granicy", bundle: KitStrings.bundle))
+            }
+            return .failed(reason: String(localized: "Kolana nie zablokowane", bundle: KitStrings.bundle))
+        }
+
+        private func severity(_ outcome: CriterionOutcome) -> Int {
+            switch outcome {
+            case .failed: 3
+            case .notAssessed: 2
+            case .passed(let note): note == nil ? 0 : 1
+            }
         }
 
         func elbowsBelowShoulders() -> CriterionResult {
@@ -112,7 +140,7 @@ public enum PoseCriteria {
             guard let stall = stall() else { return CriterionResult(.deadliftNoThighSupport, .passed(note: nil)) }
             let middle = (stall.lowerBound + stall.upperBound) / 2
             let tolerance = max(3, Int(0.1 * signal.fps))
-            return judged(.deadliftNoThighSupport, at: middle) { p in
+            return judged(.deadliftNoThighSupport, at: middle, onLegs: true) { p in
                 guard let hip = p.point(.hip), let knee = p.point(.knee), let barPoint = bar(middle) else { return nil }
                 guard barPoint.y > min(hip.y, knee.y), barPoint.y < max(hip.y, knee.y) else { return .passed(note: nil) }
                 let angles = poses.filter { ($0.frameIndex >= stall.lowerBound - tolerance) && $0.frameIndex <= stall.upperBound }
@@ -140,57 +168,67 @@ public enum PoseCriteria {
             return longest
         }
 
-        /// Runs `assess` on the pose nearest to `frame`, reporting what made the criterion impossible to judge.
-        private func judged(_ criterion: IPFCriterion, at frame: Int,
-                            _ assess: (PoseFrame) -> CriterionOutcome?) -> CriterionResult {
-            let tolerance = max(3, Int(0.1 * signal.fps))
-            guard let pose = poses.filter({ abs($0.frameIndex - frame) <= tolerance })
-                .min(by: { abs($0.frameIndex - frame) < abs($1.frameIndex - frame) }) else {
-                return CriterionResult(criterion, .notAssessed(reason: String(localized: "Nie widać sylwetki", bundle: KitStrings.bundle)))
-            }
-            guard isSideView(pose) else {
-                return CriterionResult(criterion, .notAssessed(reason: String(localized: "Kamera nie z boku", bundle: KitStrings.bundle)))
-            }
-            guard let outcome = assess(pose) else {
-                return CriterionResult(criterion, .notAssessed(reason: String(localized: "Nie widać sylwetki", bundle: KitStrings.bundle)))
-            }
-            return CriterionResult(criterion, outcome)
+        /// No hip was found while the bar, and with it the plate, sits between the shoulders and the knees.
+        private func isHipBehindPlate(_ pose: PoseFrame, at frame: Int) -> Bool {
+            guard pose.point(.hip) == nil, let barPoint = bar(frame),
+                  let shoulder = pose.point(.shoulder), let knee = pose.point(.knee) else { return false }
+            return barPoint.y > shoulder.y && barPoint.y < knee.y
         }
-    }
-}
 
-private enum Limb {
-    case shoulder, elbow, wrist, hip, knee, ankle
+        /// Side-on poses close to `frame`, nearest first.
+        private func sidePoses(near frame: Int, within seconds: Double) -> [PoseFrame] {
+            let tolerance = max(3, Int(seconds * signal.fps))
+            return poses.filter { abs($0.frameIndex - frame) <= tolerance && isSideView($0) }
+                .sorted { abs($0.frameIndex - frame) < abs($1.frameIndex - frame) }
+        }
 
-    var joints: (left: Joint, right: Joint) {
-        switch self {
-        case .shoulder: (.leftShoulder, .rightShoulder)
-        case .elbow: (.leftElbow, .rightElbow)
-        case .wrist: (.leftWrist, .rightWrist)
-        case .hip: (.leftHip, .rightHip)
-        case .knee: (.leftKnee, .rightKnee)
-        case .ankle: (.leftAnkle, .rightAnkle)
+        /// Runs `assess` on the nearest pose that can answer it, reporting what made the criterion impossible to judge.
+        /// A criterion judged `onLegs` fails only on legs Vision actually saw, not on legs it guessed behind the plate.
+        private func judged(_ criterion: IPFCriterion, at frame: Int, onLegs: Bool = false,
+                            _ assess: (PoseFrame) -> CriterionOutcome?) -> CriterionResult {
+            let candidates = sidePoses(near: frame, within: nearbySeconds)
+            var failedOnGuess = false
+            for pose in candidates {
+                guard let outcome = assess(pose) else { continue }
+                if case .failed = outcome, onLegs, [BodyPart.hip, .knee, .ankle].contains(where: pose.isGuessed) {
+                    failedOnGuess = true
+                    continue
+                }
+                return CriterionResult(criterion, outcome)
+            }
+            let reason = failedOnGuess
+                ? String(localized: "Nogi zasłonięte przez talerz", bundle: KitStrings.bundle)
+                : unjudgedReason(at: frame, sidePoses: candidates)
+            return CriterionResult(criterion, .notAssessed(reason: reason))
+        }
+
+        /// Judges the median of `measure` over the poses around `frame`, so a single noisy frame cannot decide.
+        private func judgedMedian(_ criterion: IPFCriterion, at frame: Int, measure: (PoseFrame) -> Double?,
+                                  _ classify: (Double) -> CriterionOutcome) -> CriterionResult {
+            let candidates = sidePoses(near: frame, within: medianWindowSeconds)
+            let values = candidates.compactMap(measure).sorted()
+            guard !values.isEmpty else {
+                return CriterionResult(criterion, .notAssessed(reason: unjudgedReason(at: frame, sidePoses: candidates)))
+            }
+            return CriterionResult(criterion, classify(values[values.count / 2]))
+        }
+
+        private func unjudgedReason(at frame: Int, sidePoses: [PoseFrame]) -> String {
+            let tolerance = max(3, Int(nearbySeconds * signal.fps))
+            if sidePoses.isEmpty, poses.contains(where: { abs($0.frameIndex - frame) <= tolerance }) {
+                return String(localized: "Kamera nie z boku", bundle: KitStrings.bundle)
+            }
+            if let nearest = sidePoses.first, isHipBehindPlate(nearest, at: frame) {
+                return String(localized: "Biodro zasłonięte przez talerz", bundle: KitStrings.bundle)
+            }
+            return String(localized: "Nie widać sylwetki", bundle: KitStrings.bundle)
         }
     }
 }
 
 private extension PoseFrame {
-    /// The body side facing the camera: the one with more detected joints.
-    var nearLeft: Bool {
-        let limbs: [Limb] = [.shoulder, .elbow, .wrist, .hip, .knee, .ankle]
-        let left = limbs.filter { joints[$0.joints.left] != nil }.count
-        let right = limbs.filter { joints[$0.joints.right] != nil }.count
-        return left >= right
-    }
-
-    func point(_ limb: Limb) -> CGPoint? {
-        let preferred = nearLeft ? limb.joints.left : limb.joints.right
-        let other = nearLeft ? limb.joints.right : limb.joints.left
-        return joints[preferred] ?? joints[other]
-    }
-
     /// Inner angle in degrees at `vertex`.
-    func angle(_ a: Limb, _ vertex: Limb, _ b: Limb) -> Double? {
+    func angle(_ a: BodyPart, _ vertex: BodyPart, _ b: BodyPart) -> Double? {
         guard let p = point(a), let v = point(vertex), let q = point(b) else { return nil }
         let first = atan2(p.y - v.y, p.x - v.x)
         let second = atan2(q.y - v.y, q.x - v.x)

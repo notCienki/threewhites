@@ -1,20 +1,24 @@
 import CoreGraphics
 import Foundation
 
-/// Snaps a ring placed by the user's tap onto the plate's rim: the clearest circular edge under the finger whose
-/// size is close to the expected one. A free search over all sizes is unreliable in a busy gym, where large circles
-/// gather edges from racks and people and small ones lock onto the hub or bolt holes.
+/// Snaps a ring placed by the user's tap onto the plate's rim: the outermost clear circular edge under the finger,
+/// within a range around the expected size. A free search over all sizes is unreliable in a busy gym, where large circles
+/// gather edges from racks and people and small ones lock onto the hub or bolt holes. Lettered plates have a strong
+/// inner ring too, so among nearly as strong circles around the same centre the largest one is the rim.
 public enum PlateFitter {
     static let sampleCount = 64
     static let minRadius = 14.0
-    static let radiusTolerance = 0.3
+    static let smallestOfGuess = 0.6
+    static let largestOfGuess = 1.6
+    static let rimStrengthShare = 0.75
+    static let sameCentre = 0.25
     static let tapInsideFraction = 0.8
     static let minEdgeStrength = 12.0
     static let minVisibleFraction = 0.5
 
     public static func seed(in frame: GrayFrame, tap: CGPoint, radiusGuess: Double) -> PlateSeed? {
         let edges = EdgeMap(frame)
-        let radii = max(minRadius, radiusGuess * (1 - radiusTolerance))...max(minRadius, radiusGuess * (1 + radiusTolerance))
+        let radii = max(minRadius, radiusGuess * smallestOfGuess)...max(minRadius, radiusGuess * largestOfGuess)
         let reach = tapInsideFraction * radii.upperBound
         let step = max(2, radiusGuess / 20)
         var circles: [Circle] = []
@@ -27,7 +31,11 @@ public enum PlateFitter {
                 }
             }
         }
-        guard let coarse = circles.max(by: { $0.strength < $1.strength }) else { return nil }
+        guard let strongest = circles.max(by: { $0.strength < $1.strength }) else { return nil }
+        let coarse = circles.filter {
+            $0.strength >= rimStrengthShare * strongest.strength
+                && hypot($0.center.x - strongest.center.x, $0.center.y - strongest.center.y) <= sameCentre * strongest.radius
+        }.max { $0.radius < $1.radius } ?? strongest
         var best = coarse
         for dy in stride(from: -step, through: step, by: 1) {
             for dx in stride(from: -step, through: step, by: 1) {

@@ -2,8 +2,13 @@ import Foundation
 import ThreeWhitesDesign
 import ThreeWhitesKit
 
-/// What a shared video shows: the set with a second either side, the bar path drawn as it happens,
-/// and a band with the lift, weight, speed and lights.
+/// What is drawn over a shared video as it plays.
+public enum ShareContent: Sendable {
+    case path, body
+}
+
+/// What a shared video shows: the set with a second either side, the bar path (or the body with its angles)
+/// drawn as it happens, and a band with the lift, weight, speed and lights.
 @MainActor
 public struct ShareOverlay: Equatable {
     static let margin = 1.0
@@ -14,8 +19,17 @@ public struct ShareOverlay: Equatable {
     public let lights: LightsMode
     /// Path samples with times counted from the start of the clip.
     public let path: [BarPathSample]
+    /// The lifter's body with times counted from the start of the clip; empty when the video shows the bar path.
+    public let body: [BodyFrame]
+    public let lift: Lift
+    public let frameSize: CGSize
 
-    public init?(set: LiftSet, videoDuration: Double) {
+    /// Whether any rep of the set has its body, so a video with angles can be made.
+    public static func canShowBody(_ set: LiftSet) -> Bool {
+        set.analysis?.set.reps.contains { $0.body?.isEmpty == false } ?? false
+    }
+
+    public init?(set: LiftSet, videoDuration: Double, showing content: ShareContent = .path) {
         guard let analysis = set.analysis else { return nil }
         let range = analysis.set.timeRange
         let start = max(0, range.lowerBound - Self.margin)
@@ -23,9 +37,15 @@ public struct ShareOverlay: Equatable {
         guard end > start else { return nil }
         let clip = start...end
         self.clip = clip
-        path = analysis.set.barPath
-            .filter { clip.contains($0.time) }
-            .map { BarPathSample(time: $0.time - start, x: $0.x, y: $0.y) }
+        path = content == .path
+            ? analysis.set.barPath.filter { clip.contains($0.time) }.map { BarPathSample(time: $0.time - start, x: $0.x, y: $0.y) }
+            : []
+        body = content == .body
+            ? analysis.set.reps.flatMap { $0.body ?? [] }.filter { clip.contains($0.time) }
+                .map { BodyFrame(time: $0.time - start, parts: $0.parts) }
+            : []
+        lift = set.lift
+        frameSize = analysis.frameSize
         let summary = SetSummary(analysis.set, mode: set.mode)
         lights = summary.lights
         let lift = set.lift.displayName, reps = set.reps
@@ -35,5 +55,26 @@ public struct ShareOverlay: Equatable {
             parts.append("RPE \(rpe.formatted(.number.precision(.fractionLength(0...1))))")
         }
         detail = parts.joined(separator: " · ")
+    }
+}
+
+extension BodyAngle {
+    /// The joint's name on a shared video.
+    var shareTitle: String {
+        switch self {
+        case .knee: String(localized: "Kolano", bundle: CoreStrings.bundle)
+        case .hip: String(localized: "Biodro", bundle: CoreStrings.bundle)
+        case .torso: String(localized: "Tułów", bundle: CoreStrings.bundle)
+        case .elbow: String(localized: "Łokieć", bundle: CoreStrings.bundle)
+        }
+    }
+
+    /// The joint the angle is drawn at.
+    var vertex: BodyPart {
+        switch self {
+        case .knee: .knee
+        case .hip, .torso: .hip
+        case .elbow: .elbow
+        }
     }
 }

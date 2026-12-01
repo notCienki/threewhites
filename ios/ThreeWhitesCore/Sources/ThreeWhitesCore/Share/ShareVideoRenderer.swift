@@ -53,6 +53,9 @@ struct OverlayPainter: Sendable {
     static let bandHeight = 0.15
 
     let path: [BarPathSample]
+    let body: [BodyFrame]
+    let lift: Lift
+    let frameSize: CGSize
     let title: String
     let detail: String
     let lights: [LightState]
@@ -60,6 +63,9 @@ struct OverlayPainter: Sendable {
     @MainActor
     init(_ overlay: ShareOverlay) {
         path = overlay.path
+        body = overlay.body
+        lift = overlay.lift
+        frameSize = overlay.frameSize
         title = overlay.title
         detail = overlay.detail
         lights = LightsView.finalStates(for: overlay.lights)
@@ -75,6 +81,7 @@ struct OverlayPainter: Sendable {
         context.translateBy(x: 0, y: size.height)
         context.scaleBy(x: 1, y: -1)
         drawPath(in: context, size: size, until: time)
+        drawBody(in: context, size: size, at: time)
         drawBand(in: context, size: size)
         return context.makeImage()
     }
@@ -100,13 +107,93 @@ struct OverlayPainter: Sendable {
         }
     }
 
+    /// The near side's skeleton with each angle's arc and a label, as on the rep screen.
+    private func drawBody(in context: CGContext, size: CGSize, at time: Double) {
+        guard let frame = BodyTrack.frame(at: time, in: body) else { return }
+        func point(_ part: BodyPart) -> CGPoint? {
+            frame.parts[part].map { CGPoint(x: $0.x * size.width, y: $0.y * size.height) }
+        }
+        let scale = min(size.width, size.height) / 360
+        let bones: [(BodyPart, BodyPart)] = [(.head, .shoulder), (.shoulder, .hip), (.hip, .knee), (.knee, .ankle),
+                                             (.shoulder, .elbow), (.elbow, .wrist)]
+        context.setLineCap(.round)
+        for (width, color) in [(5 * scale, CGColor(gray: 0, alpha: 0.35)), (2.5 * scale, CGColor(gray: 1, alpha: 0.9))] {
+            for (from, to) in bones {
+                guard let a = point(from), let b = point(to) else { continue }
+                context.move(to: a)
+                context.addLine(to: b)
+            }
+            context.setStrokeColor(color)
+            context.setLineWidth(width)
+            context.strokePath()
+        }
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        for part in BodyPart.allCases where part != .head {
+            guard let p = point(part) else { continue }
+            context.fillEllipse(in: CGRect(x: p.x - 3.5 * scale, y: p.y - 3.5 * scale, width: 7 * scale, height: 7 * scale))
+        }
+        let labelSize = 13 * scale
+        var placed: [CGRect] = []
+        for angle in BodyAngles.angles(for: lift) {
+            guard let degrees = BodyAngles.angle(angle, in: frame, frameSize: frameSize),
+                  let vertex = point(angle.vertex), let ends = ends(angle, vertex: vertex, point: point) else { continue }
+            let radius = (angle == .torso ? 34 : 22) * scale
+            let start = atan2(ends.0.y - vertex.y, ends.0.x - vertex.x)
+            var sweep = atan2(ends.1.y - vertex.y, ends.1.x - vertex.x) - start
+            if sweep > .pi { sweep -= 2 * .pi }
+            if sweep < -.pi { sweep += 2 * .pi }
+            for (width, color) in [(5 * scale, CGColor(gray: 0, alpha: 0.35)), (3 * scale, CGColor(gray: 1, alpha: 1))] {
+                context.addArc(center: vertex, radius: radius, startAngle: start, endAngle: start + sweep, clockwise: sweep < 0)
+                context.setStrokeColor(color)
+                context.setLineWidth(width)
+                context.setLineDash(phase: 0, lengths: angle == .hip ? [5 * scale, 3 * scale] : [])
+                context.strokePath()
+            }
+            context.setLineDash(phase: 0, lengths: [])
+            let text = "\(angle.shareTitle) \(Int(degrees.rounded()))°"
+            let textWidth = textWidth(text, size: labelSize, emphasized: true)
+            let box = CGSize(width: textWidth + 14 * scale, height: labelSize + 8 * scale)
+            let a = unit(CGPoint(x: ends.0.x - vertex.x, y: ends.0.y - vertex.y))
+            let b = unit(CGPoint(x: ends.1.x - vertex.x, y: ends.1.y - vertex.y))
+            let halving = CGPoint(x: a.x + b.x, y: a.y + b.y)
+            let direction = unit(angle == .torso ? halving : CGPoint(x: -halving.x, y: -halving.y))
+            let distance = radius + 8 * scale + box.width / 2
+            var rect = CGRect(x: vertex.x + direction.x * distance - box.width / 2, y: vertex.y + direction.y * distance - box.height / 2,
+                              width: box.width, height: box.height)
+            while placed.contains(where: { $0.intersects(rect) }) { rect = rect.offsetBy(dx: 0, dy: rect.height + 4 * scale) }
+            rect.origin.x = min(max(rect.minX, 4), size.width - rect.width - 4)
+            rect.origin.y = min(max(rect.minY, 4), size.height * (1 - Self.bandHeight) - rect.height - 4)
+            placed.append(rect)
+            context.setFillColor(CGColor(gray: 0, alpha: 0.6))
+            context.addPath(CGPath(roundedRect: rect, cornerWidth: rect.height / 2, cornerHeight: rect.height / 2, transform: nil))
+            context.fillPath()
+            drawText(text, in: context, size: labelSize, emphasized: true,
+                     at: CGPoint(x: rect.minX + 7 * scale, y: rect.midY + labelSize * 0.35), opacity: 1)
+        }
+    }
+
+    private func ends(_ angle: BodyAngle, vertex: CGPoint, point: (BodyPart) -> CGPoint?) -> (CGPoint, CGPoint)? {
+        switch angle {
+        case .knee: point(.hip).flatMap { a in point(.ankle).map { (a, $0) } }
+        case .hip: point(.shoulder).flatMap { a in point(.knee).map { (a, $0) } }
+        case .elbow: point(.shoulder).flatMap { a in point(.wrist).map { (a, $0) } }
+        case .torso: point(.shoulder).map { (CGPoint(x: vertex.x, y: vertex.y - 100), $0) }
+        }
+    }
+
+    private func unit(_ p: CGPoint) -> CGPoint {
+        let length = hypot(p.x, p.y)
+        return length > 0 ? CGPoint(x: p.x / length, y: p.y / length) : CGPoint(x: -1, y: 0)
+    }
+
     private func drawBand(in context: CGContext, size: CGSize) {
         let height = size.height * Self.bandHeight
         let top = size.height - height
         context.setFillColor(CGColor(red: 0.07, green: 0.063, blue: 0.047, alpha: 0.72))
         context.fill(CGRect(x: 0, y: top, width: size.width, height: height))
         let inset = height * 0.22
-        drawText(title, in: context, size: height * 0.26, emphasized: true, at: CGPoint(x: inset, y: top + height * 0.42), opacity: 1)
+        drawText(title, in: context, size: Self.titleFontSize(for: title, lights: lights.count, size: size), emphasized: true,
+                 at: CGPoint(x: inset, y: top + height * 0.42), opacity: 1)
         drawText(detail, in: context, size: height * 0.2, emphasized: false, at: CGPoint(x: inset, y: top + height * 0.76), opacity: 0.85)
         let mark = "THREEWHITES"
         let markWidth = textWidth(mark, size: height * 0.13, emphasized: true)
@@ -128,7 +215,30 @@ struct OverlayPainter: Sendable {
         }
     }
 
+    /// Room for the title left of the lights.
+    static func titleSpace(lights: Int, size: CGSize) -> Double {
+        let height = size.height * bandHeight
+        let inset = height * 0.22, light = height * 0.17
+        let lightsWidth = lights > 0 ? light + Double(lights - 1) * light * 1.55 : 0
+        return size.width - 3 * inset - lightsWidth
+    }
+
+    static func titleWidth(_ title: String, fontSize: Double) -> Double {
+        CTLineGetTypographicBounds(line(title, size: fontSize, emphasized: true), nil, nil, nil)
+    }
+
+    /// The title's usual size, shrunk just enough for a long one to stay clear of the lights.
+    static func titleFontSize(for title: String, lights: Int, size: CGSize) -> Double {
+        let usual = size.height * bandHeight * 0.26
+        let width = titleWidth(title, fontSize: usual), space = titleSpace(lights: lights, size: size)
+        return width <= space ? usual : (usual * space / width).rounded(.down)
+    }
+
     private func line(_ string: String, size: Double, emphasized: Bool, opacity: Double = 1) -> CTLine {
+        Self.line(string, size: size, emphasized: emphasized, opacity: opacity)
+    }
+
+    private static func line(_ string: String, size: Double, emphasized: Bool, opacity: Double = 1) -> CTLine {
         let font = CTFontCreateUIFontForLanguage(emphasized ? .emphasizedSystem : .system, size, nil)
             ?? CTFontCreateWithName("Helvetica" as CFString, size, nil)
         let attributes: [NSAttributedString.Key: Any] = [

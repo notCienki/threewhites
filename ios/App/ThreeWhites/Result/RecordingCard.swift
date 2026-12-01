@@ -4,13 +4,20 @@ import ThreeWhitesCore
 import ThreeWhitesDesign
 import ThreeWhitesKit
 
-/// The set's recording with the plate's path drawn over it; tap to play or pause.
+/// The set's recording with the plate's path or the lifter's body drawn over it; tap to play or pause.
 struct RecordingCard: View {
     @Environment(AppModel.self) private var app
     let liftSet: LiftSet
     let analysis: StoredSetAnalysis
     /// Seconds of video to show (a single rep); the whole set when nil.
     let focus: ClosedRange<Double>?
+    var overlay: RecordingOverlay = .path
+    /// Receives the playing time, for views that follow the video.
+    var playhead: Binding<Double>?
+    /// A time to jump to and pause at, e.g. while scrubbing a chart.
+    var scrub: VideoSeek?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var player: AVPlayer?
     @State private var missing: VideoAvailability?
@@ -25,19 +32,24 @@ struct RecordingCard: View {
 
     var body: some View {
         ZStack {
-            Color.black
+            missing == nil ? Color.black : Color.tw(.surface)
             if let player {
                 PlayerLayer(player: player)
-                Canvas { context, size in draw(in: &context, size: size) }
-                    .allowsHitTesting(false)
-                if !isPlaying {
-                    Image(systemName: "play.fill").font(.title2).foregroundStyle(.white)
-                        .padding(14).glassEffect(.regular, in: .circle)
+                TimelineView(.animation(paused: !isPlaying)) { _ in
+                    let now = isPlaying ? player.currentTime().seconds : time
+                    ZStack {
+                        Canvas { context, size in drawPath(in: &context, size: size, at: now) }
+                            .opacity(overlay == .path ? 1 : 0)
+                        Canvas { context, size in drawBody(in: &context, size: size, at: now) }
+                            .opacity(overlay == .body ? 1 : 0)
+                    }
                 }
+                .allowsHitTesting(false)
+                .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: overlay)
             } else if let missing {
                 Label(missing == .missingFromGallery ? "Nagranie usunięte z galerii" : "Nagranie niedostępne",
                       systemImage: "film.stack")
-                    .twText(.caption).foregroundStyle(.white.opacity(0.7))
+                    .twText(.caption).foregroundStyle(Color.tw(.textSecondary))
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 12)
@@ -47,15 +59,37 @@ struct RecordingCard: View {
         }
         .aspectRatio(missing == nil ? analysis.frameSize : CGSize(width: 4, height: 1), contentMode: .fit)
         .frame(maxHeight: missing == nil ? 420 : nil)
-        .frame(minHeight: missing == nil ? nil : 72)
+        .frame(minHeight: missing == nil ? nil : 60)
+        .overlay(alignment: .bottomTrailing) {
+            // In a corner, so the play button never covers the lifter or the angles.
+            if player != nil, !isPlaying {
+                Image(systemName: "play.fill").font(.body).foregroundStyle(.white)
+                    .frame(width: 36, height: 36)
+                    .glassEffect(.regular, in: .circle)
+                    .frame(width: 44, height: 44)
+                    .padding(6)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
+        }
         .animation(.smooth, value: missing)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .contentShape(Rectangle())
         .onTapGesture(perform: togglePlayback)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Nagranie serii z torem gryfu")
+        .accessibilityLabel(overlay == .body ? "Nagranie z sylwetką i kątami" : "Nagranie serii z torem gryfu")
         .accessibilityAddTraits(.startsMediaSession)
         .task(id: liftSet.id) { await load() }
+        .onChange(of: scrub) { _, target in
+            guard let target = target?.time, let player else { return }
+            player.pause()
+            isPlaying = false
+            let clamped = min(max(target, range.lowerBound), range.upperBound)
+            time = clamped
+            playhead?.wrappedValue = clamped
+            let tolerance = CMTime(value: 1, timescale: 60)
+            player.seek(to: CMTime(seconds: clamped, preferredTimescale: 600), toleranceBefore: tolerance, toleranceAfter: tolerance)
+        }
         .onDisappear {
             player?.pause()
             if let observer { player?.removeTimeObserver(observer) }
@@ -74,6 +108,7 @@ struct RecordingCard: View {
         observer = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { now in
             MainActor.assumeIsolated {
                 time = now.seconds
+                playhead?.wrappedValue = now.seconds
                 if now.seconds >= range.upperBound {
                     player.pause()
                     isPlaying = false
@@ -81,6 +116,7 @@ struct RecordingCard: View {
             }
         }
         time = range.lowerBound
+        playhead?.wrappedValue = range.lowerBound
         self.player = player
     }
 
@@ -98,7 +134,7 @@ struct RecordingCard: View {
     }
 
     /// The whole path faintly, the part already played brightly, and the plate's current position.
-    private func draw(in context: inout GraphicsContext, size: CGSize) {
+    private func drawPath(in context: inout GraphicsContext, size: CGSize, at time: Double) {
         let samples = analysis.set.barPath.filter { range.contains($0.time) }
         guard samples.count > 1 else { return }
         func point(_ sample: BarPathSample) -> CGPoint { CGPoint(x: sample.x * size.width, y: sample.y * size.height) }
@@ -113,6 +149,12 @@ struct RecordingCard: View {
         let dot = point(current)
         context.fill(Path(ellipseIn: CGRect(x: dot.x - 5, y: dot.y - 5, width: 10, height: 10)), with: .color(.white))
     }
+
+    private func drawBody(in context: inout GraphicsContext, size: CGSize, at time: Double) {
+        let frames = analysis.set.reps.flatMap { $0.body ?? [] }
+        guard let frame = BodyTrack.frame(at: time, in: frames) else { return }
+        BodyOverlay.draw(frame, angles: BodyAngles.angles(for: liftSet.lift), frameSize: analysis.frameSize, in: &context, size: size)
+    }
 }
 
 private struct PlayerLayer: UIViewRepresentable {
@@ -122,6 +164,10 @@ private struct PlayerLayer: UIViewRepresentable {
         let view = PlayerView()
         view.playerLayer.player = player
         view.playerLayer.videoGravity = .resizeAspect
+        // SwiftUI's clip shape does not reach the hosted player layer.
+        view.layer.cornerRadius = 16
+        view.layer.cornerCurve = .continuous
+        view.clipsToBounds = true
         return view
     }
 

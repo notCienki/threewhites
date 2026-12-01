@@ -40,12 +40,19 @@ struct RecentCard: View {
                 Text(lift.displayName).twText(.body)
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                 if let set, let weight = set.weightKg {
-                    if set.mode == .ipf, let analysis = set.analysis {
-                        MiniLights(mode: SetSummary(analysis.set, mode: .ipf).lights)
+                    // Marks, weight and day stay together, in fixed slots so the weights line up from row to row.
+                    HStack(spacing: 8) {
+                        HStack(spacing: 4) {
+                            if set.mode == .ipf, let analysis = set.analysis {
+                                MiniLights(mode: SetSummary(analysis.set, mode: .ipf).lights)
+                            }
+                            if hasRecord(set) { RecordMark() }
+                        }
+                        .frame(minWidth: typeSize.isAccessibilitySize ? nil : 40, alignment: .trailing)
+                        Text(TWFormat.set(kg: weight, reps: set.reps)).twText(.metricValue)
+                        Text(DayText.short(set.date)).twText(.caption).foregroundStyle(Color.tw(.textSecondary))
+                            .frame(minWidth: 52, alignment: .trailing)
                     }
-                    if hasRecord(set) { RecordMark() }
-                    Text(TWFormat.set(kg: weight, reps: set.reps)).twText(.metricValue)
-                    Text(DayText.short(set.date)).twText(.caption).foregroundStyle(Color.tw(.textSecondary))
                 } else {
                     Text("—").foregroundStyle(Color.tw(.textSecondary))
                 }

@@ -30,6 +30,9 @@ public enum RepSegmenter {
     static let lockoutRise = 0.02
     static let pressingSpeed = 0.1
     static let renewedPressSeconds = 1.0
+    static let liftOffHeight = 0.05
+    static let floorPercentile = 0.1
+    static let minShareOfLongestPull = 0.6
 
     public static func reps(in signal: BarSignal, lift: Lift) -> [RepPhases] {
         switch lift {
@@ -94,21 +97,32 @@ public enum RepSegmenter {
         let tops = peaks(filled, minProminence: minRange, minDistance: Int(minRepSpacingSeconds * s.fps))
         let reach = Int(searchSeconds * s.fps)
         let settle = max(1, Int(0.1 * s.fps))
-        return tops.enumerated().compactMap { order, top in
+        let pulls = tops.enumerated().compactMap { order, top -> (rep: RepPhases, range: Double)? in
             let lower = order > 0 ? tops[order - 1] : max(0, top - reach)
-            guard let floor = argmin(h, lower...top), let floorHeight = h[floor], let topHeight = h[top],
-                  topHeight - floorHeight >= minRange,
+            guard let floor = argmin(h, lower...top), let lowest = h[floor], let topHeight = h[top],
                   !h[floor...top].contains(where: { $0 == nil }) else { return nil }
-            var start = floor
-            while start < top, (s.velocity[start] ?? 0) <= movingSpeed { start += 1 }
+            // Where the bar rests, not its lowest point: a dropped bar squashes the plates and bounces below it.
+            let resting = h[lower...top].compactMap { $0 }.sorted()
+            let floorHeight = max(lowest, resting[Int(floorPercentile * Double(resting.count - 1))])
+            guard topHeight - floorHeight >= minRange else { return nil }
+            // The pull starts at lift-off: back from the top through the whole climb, not from the rest on the floor,
+            // whose jitter would otherwise count as a slow start. A stall at the knees is well above lift-off height.
+            var start = top
+            while start > floor,
+                  (h[start - 1] ?? floorHeight) - floorHeight > liftOffHeight || (s.velocity[start - 1] ?? 0) > movingSpeed {
+                start -= 1
+            }
             var lockout = start
             while lockout < top {
                 let window = s.velocity[lockout..<min(h.count, lockout + settle)]
                 if (h[lockout] ?? 0) >= topHeight - 2 * topTolerance, window.allSatisfy({ abs($0 ?? .infinity) < stillSpeed }) { break }
                 lockout += 1
             }
-            return RepPhases(start: start, turn: lockout, pauseStart: lockout, pauseEnd: lockout, end: lockout)
+            return (RepPhases(start: start, turn: lockout, pauseStart: lockout, pauseEnd: lockout, end: lockout), topHeight - floorHeight)
         }
+        // Every deadlift goes from the floor to lockout; a much shorter rise is the bar picked up or bounced, not a rep.
+        let longest = pulls.map(\.range).max() ?? 0
+        return pulls.filter { $0.range >= minShareOfLongestPull * longest }.map(\.rep)
     }
 
     // MARK: Helpers

@@ -12,6 +12,17 @@
         }
       }
     },
+    "Biodra uciekają w górę przed barkami" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hips rise before the shoulders"
+          }
+        }
+      }
+    },
     "Brak wyprostu łokci" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19,6 +30,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elbows not locked"
+          }
+        }
+      }
+    },
+    "Biodro zasłonięte przez talerz" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hip hidden by the plate"
           }
         }
       }
@@ -107,6 +129,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Knees not locked"
+          }
+        }
+      }
+    },
+    "Nogi zasłonięte przez talerz" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legs hidden by the plate"
+          }
+        }
+      }
+    },
+    "Pozycja startowa inna niż w 1. powtórzeniu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start position differs from rep 1"
+          }
+        }
+      }
+    },
+    "Pozycja w dole inna niż w 1. powtórzeniu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bottom position differs from rep 1"
+          }
+        }
+      }
+    },
+    "Wyprost kolan na granicy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borderline knee lockout"
           }
         }
       }

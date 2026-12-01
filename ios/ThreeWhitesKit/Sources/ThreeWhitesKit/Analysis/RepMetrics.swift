@@ -4,11 +4,14 @@ public struct StickingPoint: Equatable, Codable, Sendable {
     public let heightAboveTurnMeters: Double
     public let fractionOfRange: Double
     public let minVelocity: Double
+    /// Video frame of the slowest moment; nil for reps analysed before it was recorded.
+    public let frameIndex: Int?
 
-    public init(heightAboveTurnMeters: Double, fractionOfRange: Double, minVelocity: Double) {
+    public init(heightAboveTurnMeters: Double, fractionOfRange: Double, minVelocity: Double, frameIndex: Int? = nil) {
         self.heightAboveTurnMeters = heightAboveTurnMeters
         self.fractionOfRange = fractionOfRange
         self.minVelocity = minVelocity
+        self.frameIndex = frameIndex
     }
 }
 
@@ -114,7 +117,7 @@ public struct RepMetrics: Equatable, Codable, Sendable {
         guard reaccelerates, velocity[slowest] < stickingDropRatio * velocity[peak] else { return nil }
         let heightAbove = height(s, start + slowest) - base
         return StickingPoint(heightAboveTurnMeters: heightAbove, fractionOfRange: heightAbove / range,
-                             minVelocity: velocity[slowest])
+                             minVelocity: velocity[slowest], frameIndex: start + slowest)
     }
 
     private static func height(_ s: BarSignal, _ index: Int) -> Double {

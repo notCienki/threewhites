@@ -27,15 +27,22 @@ public struct RepVelocityChart: View {
         HStack(alignment: .bottom, spacing: 8) {
             ForEach(Array(velocities.enumerated()), id: \.offset) { index, mps in
                 VStack(spacing: 4) {
-                    RoundedRectangle(cornerRadius: 4)
+                    Text(TWFormat.velocity(mps).replacingOccurrences(of: " m/s", with: ""))
+                        .twText(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(Color.tw(.textSecondary))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .fill(Color.tw(zone(for: mps, thresholds).color))
-                        .frame(maxWidth: 64)
+                        .frame(maxWidth: 44)
                         .frame(height: max(2, chartHeight * heights[index]))
                         .frame(height: chartHeight, alignment: .bottom)
                     Text("\(index + 1)")
                         .twText(.caption)
                         .foregroundStyle(Color.tw(.textSecondary))
                 }
+                .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Self.accessibilityText(index: index, mps: mps, thresholds))
             }

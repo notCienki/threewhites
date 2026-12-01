@@ -45,6 +45,23 @@ import Testing
         #expect(abs(seed.radius - TestVideo.benchPlateRadius) < 5)
         #expect(seed.frameIndex == 0)
     }
+
+    /// Filmed close, the plate can be half as big again as the remembered guess; the rim is still what counts.
+    @Test func findsTheRimOfAPlateMuchBiggerThanGuessed() throws {
+        let image = SyntheticFrames.plates([(center: CGPoint(x: 270, y: 560), radius: 95.0)])
+        let seed = try #require(PlateFitter.seed(in: image, tap: CGPoint(x: 276, y: 552), radiusGuess: 65))
+        #expect(abs(seed.radius - 95) < 4)
+        #expect(distance(seed.center, CGPoint(x: 270, y: 560)) < 4)
+    }
+
+    /// The real plates in the side-on deadlifts, tapped at their centre with the app's first guess.
+    @Test(.enabled(if: Recordings.regressionRequested), arguments: Recordings.deadlifts)
+    func tapOnARealPlateFindsItsRim(_ clip: Recordings.Deadlift) async throws {
+        let seed = try #require(try await LiftAnalyzer().seed(forTap: clip.plate.center, radiusGuess: 65,
+                                                              frameIndex: clip.plate.frameIndex, in: clip.url))
+        #expect(abs(seed.radius - clip.plate.radius) < 0.12 * clip.plate.radius)
+        #expect(distance(seed.center, clip.plate.center) < 0.2 * clip.plate.radius)
+    }
 }
 
 private extension GrayFrame {

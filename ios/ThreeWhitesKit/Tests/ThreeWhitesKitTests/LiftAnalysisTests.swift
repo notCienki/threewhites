@@ -45,6 +45,15 @@ import Testing
         #expect(verdicts.allSatisfy { $0.notAssessed.contains { $0.criterion == .benchElbowsBelowShoulders } })
     }
 
+    /// Side-on, the deadlift plate stands on the floor against the legs and its outline is lost in them;
+    /// guessing picks a knee or a stored plate, so the lifter points at it once instead.
+    @Test func deadliftAsksForATapInsteadOfGuessing() async throws {
+        let outcome = try await LiftAnalyzer().analyze(try await TestVideo.benchLikeDisk(reps: 1),
+                                                       options: AnalysisOptions(lift: .deadlift, mode: .training)) { _ in }
+        guard case .needsPlateTap(_, let image) = outcome else { Issue.record("a deadlift should ask for a tap"); return }
+        #expect(image.width == 540)
+    }
+
     @Test func videoWithoutAPlateAsksForATap() async throws {
         guard case .needsPlateTap(_, let image) = try await analyze(try await TestVideo.featureless(), mode: .training, seed: nil) else {
             Issue.record("a video with no plate should ask for a tap"); return

@@ -39,6 +39,7 @@ struct ResultView: View {
                         .padding(.bottom, 24)
                 }
             }
+            .scrollEdgeEffectStyle(.soft, for: .bottom)
             .background(Color.tw(.background))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -51,8 +52,12 @@ struct ResultView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Button("Udostępnij film z torem gryfu", systemImage: "square.and.arrow.up", action: shareVideo)
+                        Button("Udostępnij film z torem gryfu", systemImage: "square.and.arrow.up") { shareVideo(.path) }
                             .disabled(isRenderingVideo)
+                        if ShareOverlay.canShowBody(liftSet) {
+                            Button("Udostępnij film z kątami", systemImage: "figure.strengthtraining.traditional") { shareVideo(.body) }
+                                .disabled(isRenderingVideo)
+                        }
                         if isSaved || count == 1 {
                             Button("Popraw talerz", systemImage: "scope") { Task { await repick() } }
                         }
@@ -97,6 +102,10 @@ struct ResultView: View {
             Text("Wyniki tej serii nie trafią do historii. \(RecordingFate.text(for: liftSet.video))")
         }
         .onAppear {
+            #if DEBUG
+            applyBodyFixture()
+            if let rep = LaunchOptions().openRep, (1...(liftSet.analysis?.set.reps.count ?? 0)).contains(rep) { selectedRep = rep - 1 }
+            #endif
             prefill()
             insights = TechniqueInsights.sentences(for: liftSet, history: app.savedSets())
         }
@@ -131,7 +140,12 @@ struct ResultView: View {
                 }
             }
             if summary.repLines.count > 1 {
-                RepVelocityChart(velocities: summary.repLines.map(\.meanVelocity))
+                TWCard {
+                    VStack(alignment: .leading, spacing: 10) {
+                        TWLabel("Prędkość powtórzeń")
+                        RepVelocityChart(velocities: summary.repLines.map(\.meanVelocity), thresholds: liftSet.lift.velocityThresholds)
+                    }
+                }
             }
             TWCard {
                 VStack(spacing: 0) {
@@ -140,9 +154,10 @@ struct ResultView: View {
                         MetricRow("Zacięcie", value: "\(TWFormat.centimeters(sticking.heightAboveTurnMeters)) nad dołem")
                     }
                     MetricRow("Ruch gryfu w poziomie",
-                              value: TWFormat.centimeters(analysis.set.reps.map(\.metrics.horizontalDriftMeters).max() ?? 0))
+                              value: TWFormat.centimeters(analysis.set.reps.map(\.metrics.horizontalDriftMeters).max() ?? 0),
+                              showsDivider: analysis.set.reps.count > 1)
                     if analysis.set.reps.count > 1 {
-                        MetricRow("Rozrzut toru", value: TWFormat.centimeters(analysis.set.metrics.pathSpreadMeters))
+                        MetricRow("Rozrzut toru", value: TWFormat.centimeters(analysis.set.metrics.pathSpreadMeters), showsDivider: false)
                     }
                 }
             }
@@ -192,20 +207,15 @@ struct ResultView: View {
                 .frame(maxWidth: .infinity, minHeight: 52)
             }
             .buttonStyle(.glass)
-            if isSaved {
-                Button { save() } label: { Text("Gotowe").frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil) }
-                    .buttonStyle(.glassProminent)
-                    .foregroundStyle(Color.tw(.background))
-                    .frame(minHeight: 52)
-            } else {
-                Button { save() } label: { Text("Zapisz").frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil) }
-                    .buttonStyle(.glassProminent)
-                    .foregroundStyle(Color.tw(.background))
-                    .frame(minHeight: 52)
-                    .disabled(weight == nil)
+            Button { save() } label: {
+                Text(isSaved ? "Gotowe" : "Zapisz")
+                    .font(.headline)
+                    .frame(minWidth: 110, maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, minHeight: 52)
             }
+            .buttonStyle(.glassProminent)
+            .foregroundStyle(Color.tw(.background))
+            .disabled(!isSaved && weight == nil)
         }
-        .controlSize(.large)
         .tint(Color.tw(.text))
         .foregroundStyle(Color.tw(.text))
         .padding(.horizontal, 16)
@@ -213,13 +223,13 @@ struct ResultView: View {
     }
 
     /// Renders the set's clip with the bar path and result, then offers it to share.
-    private func shareVideo() {
+    private func shareVideo(_ content: ShareContent) {
         isRenderingVideo = true
         Task {
             defer { isRenderingVideo = false }
             guard let source = await app.recordings.url(for: liftSet.video),
                   let duration = try? await AVURLAsset(url: source).load(.duration).seconds,
-                  let overlay = ShareOverlay(set: liftSet, videoDuration: duration) else { return }
+                  let overlay = ShareOverlay(set: liftSet, videoDuration: duration, showing: content) else { return }
             let name = "ThreeWhites-\(liftSet.lift.rawValue)-\(Int(liftSet.date.timeIntervalSince1970)).mp4"
             let output = FileManager.default.temporaryDirectory.appendingPathComponent(name)
             guard (try? await ShareVideoRenderer.render(source: source, overlay: overlay, to: output)) != nil else { return }
@@ -243,6 +253,19 @@ struct ResultView: View {
         await app.session.repick(liftSet)
         if app.session.failure == .videoUnavailable { isVideoMissing = true }
     }
+
+    #if DEBUG
+    private func applyBodyFixture() {
+        guard let url = LaunchOptions().bodyFixture, let stored = liftSet.analysis,
+              let data = try? Data(contentsOf: url), let bodies = try? JSONDecoder().decode([[BodyFrame]].self, from: data),
+              bodies.count == stored.set.reps.count else { return }
+        let reps = zip(stored.set.reps, bodies).map { RepAnalysis(phases: $0.phases, metrics: $0.metrics, verdict: $0.verdict, body: $1) }
+        let set = SetAnalysis(reps: reps, metrics: stored.set.metrics, timeRange: stored.set.timeRange, barPath: stored.set.barPath)
+        liftSet.replaceAnalysis(StoredSetAnalysis(set: set, fps: stored.fps, frameSize: stored.frameSize, notes: stored.notes,
+                                                  trackingConfidence: stored.trackingConfidence, scaleAdjusted: stored.scaleAdjusted))
+        edits += 1
+    }
+    #endif
 
     private func prefill() {
         reps = liftSet.reps

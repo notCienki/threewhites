@@ -23,15 +23,18 @@ struct WeightSheet: View {
             TWLabel("\(lift.displayName) · ciężar")
             HStack(spacing: 24) {
                 stepButton("minus", -1)
-                TextField("0", text: $typed)
-                    .keyboardType(.decimalPad)
-                    .focused($isTyping)
-                    .multilineTextAlignment(.center)
-                    .twText(.metricHero)
-                    .frame(minWidth: 140)
-                    .onChange(of: typed) { _, text in
-                        if let value = WeightEntry.parse(text) { entry.kg = value }
-                    }
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    TextField("0", text: $typed)
+                        .keyboardType(.decimalPad)
+                        .focused($isTyping)
+                        .multilineTextAlignment(.center)
+                        .twText(.metricHero)
+                        .frame(minWidth: 120)
+                        .onChange(of: typed) { _, text in
+                            if let value = WeightEntry.parse(text) { entry.kg = value }
+                        }
+                    Text("kg").twText(.metricValue).foregroundStyle(Color.tw(.textSecondary))
+                }
                 stepButton("plus", 1)
             }
             Stepper(value: $reps, in: 1...30) {
@@ -46,7 +49,7 @@ struct WeightSheet: View {
                             Button { rpe = rpe == value ? nil : value } label: {
                                 Text(value.formatted(.number.precision(.fractionLength(0...1))))
                                     .font(.subheadline.weight(.semibold).monospacedDigit())
-                                    .frame(minWidth: 44, minHeight: 36)
+                                    .frame(minWidth: 44, minHeight: 44)
                                     .foregroundStyle(rpe == value ? Color.tw(.background) : Color.tw(.text))
                                     .background(rpe == value ? Color.tw(.text) : Color.tw(.surface), in: Capsule())
                             }
@@ -59,14 +62,15 @@ struct WeightSheet: View {
                 TextField("Notatka (opcjonalnie)", text: $note, axis: .vertical)
                     .lineLimit(1...3)
                     .padding(10)
-                    .background(Color.tw(.surface), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(Color.tw(.surface), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
-            Button("Gotowe") {
+            Button {
                 if entry.kg > 0 { weight = entry.kg }
                 dismiss()
+            } label: {
+                Text("Gotowe").font(.headline).frame(maxWidth: .infinity, minHeight: 52)
             }
             .buttonStyle(.glassProminent)
-            .controlSize(.large)
         }
         .padding(24)
         .onAppear {

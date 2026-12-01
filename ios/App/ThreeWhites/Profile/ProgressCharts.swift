@@ -58,7 +58,8 @@ struct LoadVelocityChart: View {
                            let high = points.map(\.weightKg).max() {
                             ForEach([low, high], id: \.self) { weight in
                                 LineMark(x: .value("Ciężar", weight), y: .value("Prędkość", trend.intercept + trend.slope * weight))
-                                    .foregroundStyle(Color.tw(.zoneFast))
+                                    .foregroundStyle(Color.tw(.textSecondary))
+                                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                             }
                         }
                     }

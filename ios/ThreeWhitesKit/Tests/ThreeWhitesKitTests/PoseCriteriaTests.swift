@@ -52,6 +52,69 @@ import Testing
         #expect(isFailed(poseOutcome(.squatKneesLocked, lift: .squat, signal: s, rep: rep, poses: bent)))
     }
 
+    /// Two-dimensional pose places the hip a few degrees off, so a knee just short of straight is not a fault.
+    @Test func kneesNearlyStraightAreBorderline() {
+        let (s, rep) = squatSignalAndRep()
+        let poses = [sidePose(frame: rep.start), sidePose(frame: rep.turn, hipY: 470), sidePose(frame: rep.end, kneeAngle: 160)]
+        #expect(poseOutcome(.squatKneesLocked, lift: .squat, signal: s, rep: rep, poses: poses) == .passed(note: "Wyprost kolan na granicy"))
+    }
+
+    /// At a deadlift lockout the bar sits at the hips, so seen from the side the plate covers them.
+    @Test func hipHiddenByThePlateIsNamed() {
+        let s = deadliftRep(downCm: 0, atTop: true)
+        let rep = RepSegmenter.reps(in: s, lift: .deadlift)[0]
+        var joints = sidePose(frame: PoseCriteria.lockoutFrame(rep, in: s)).joints
+        joints[.leftHip] = nil
+        joints[.rightHip] = nil
+        let poses = [PoseFrame(frameIndex: PoseCriteria.lockoutFrame(rep, in: s), joints: joints)]
+        #expect(poseOutcome(.deadliftKneesLocked, lift: .deadlift, signal: s, rep: rep, poses: poses,
+                            bar: { _ in CGPoint(x: 260, y: 400) }) == .notAssessed(reason: "Biodro zasłonięte przez talerz"))
+    }
+
+    /// Vision loses a joint in one frame and finds it in the next; a neighbouring frame still judges the rep.
+    @Test func aJointMissingInOneFrameIsTakenFromTheNext() {
+        let (s, rep) = squatSignalAndRep()
+        var joints = sidePose(frame: rep.turn, hipY: 470).joints
+        joints[.leftKnee] = nil
+        let poses = [PoseFrame(frameIndex: rep.turn, joints: joints), sidePose(frame: rep.turn + 2, hipY: 470)]
+        #expect(poseOutcome(.squatDepth, lift: .squat, signal: s, rep: rep, poses: poses) == .passed(note: nil))
+    }
+
+    /// One noisy frame at the top must not decide the lockout.
+    @Test func kneeLockoutTakesTheMedianAroundTheTop() {
+        let (s, rep) = squatSignalAndRep()
+        let top = PoseCriteria.lockoutFrame(rep, in: s)
+        let poses = [sidePose(frame: rep.start), sidePose(frame: top - 2, kneeAngle: 178),
+                     sidePose(frame: top, kneeAngle: 140), sidePose(frame: top + 2, kneeAngle: 177)]
+        #expect(poseOutcome(.squatKneesLocked, lift: .squat, signal: s, rep: rep, poses: poses) == .passed(note: nil))
+    }
+
+    /// Behind the plate Vision only guesses the legs: a guess may show a lockout but never fail one.
+    @Test func guessedLegsCannotFailTheLockout() {
+        let (s, rep) = squatSignalAndRep()
+        let top = PoseCriteria.lockoutFrame(rep, in: s)
+        let guessed: Set<Joint> = [.leftHip, .leftKnee, .leftAnkle]
+        let bent = [sidePose(frame: rep.start), sidePose(frame: top, kneeAngle: 140).guessing(guessed)]
+        #expect(poseOutcome(.squatKneesLocked, lift: .squat, signal: s, rep: rep, poses: bent)
+                == .notAssessed(reason: "Nogi zasłonięte przez talerz"))
+        let straight = [sidePose(frame: rep.start), sidePose(frame: top, kneeAngle: 178).guessing(guessed)]
+        #expect(poseOutcome(.squatKneesLocked, lift: .squat, signal: s, rep: rep, poses: straight) == .passed(note: nil))
+    }
+
+    @Test func guessedLegsCannotFailTheDepth() {
+        let (s, rep) = squatSignalAndRep()
+        let poses = [sidePose(frame: rep.turn, hipY: 420, kneeY: 450).guessing([.leftHip])]
+        #expect(poseOutcome(.squatDepth, lift: .squat, signal: s, rep: rep, poses: poses)
+                == .notAssessed(reason: "Nogi zasłonięte przez talerz"))
+    }
+
+    @Test func seenLegsStillFailTheLockout() {
+        let (s, rep) = squatSignalAndRep()
+        let top = PoseCriteria.lockoutFrame(rep, in: s)
+        let poses = [sidePose(frame: rep.start), sidePose(frame: top, kneeAngle: 140)]
+        #expect(isFailed(poseOutcome(.squatKneesLocked, lift: .squat, signal: s, rep: rep, poses: poses)))
+    }
+
     @Test func benchElbowsMustReachShoulderLevel() {
         let s = benchRep(pause: 0.7)
         let rep = RepSegmenter.reps(in: s, lift: .bench)[0]

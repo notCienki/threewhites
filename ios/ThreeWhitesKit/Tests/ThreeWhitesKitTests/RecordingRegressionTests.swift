@@ -42,4 +42,14 @@ import Testing
         #expect(reps.count == 10)
         #expect(!reps.contains { $0.verdict?.failures.contains { $0.criterion == .benchNoDownwardPress } == true })
     }
+
+    /// The bar rolls in the hands and the plate blurs during a pull; the plate must stay tracked through every rep.
+    @Test(arguments: Recordings.deadlifts) func deadliftFromTheSideKeepsEveryRep(_ clip: Recordings.Deadlift) async throws {
+        let outcome = try await LiftAnalyzer().analyze(clip.url, options: AnalysisOptions(lift: .deadlift, mode: .training),
+                                                       seed: clip.plate) { _ in }
+        guard case .done(let result) = outcome else { Issue.record("asked for a tap"); return }
+        let reps = result.sets.flatMap(\.reps)
+        #expect(reps.count == clip.reps)
+        #expect(reps.allSatisfy { (0.4...0.8).contains($0.metrics.rangeMeters) })
+    }
 }

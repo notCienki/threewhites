@@ -1,6 +1,14 @@
 import Accelerate
 import AVFoundation
 import CoreGraphics
+import ImageIO
+
+/// A decoded frame as stored in the file, with the orientation that makes it upright (for Vision requests).
+public struct OrientedFrame {
+    public let index: Int
+    public let buffer: CVPixelBuffer
+    public let orientation: CGImagePropertyOrientation
+}
 
 public enum VideoReadError: Error {
     case noVideoTrack
@@ -62,6 +70,32 @@ public final class VideoFrameReader {
         return frames
     }
 
+    /// Calls `body` for each of `frames` in order, decoding the video once instead of seeking to every frame.
+    public func readOriented(frames: [Int], _ body: (OrientedFrame) throws -> Void) throws {
+        let wanted = Set(frames)
+        guard let first = wanted.min(), let last = wanted.max() else { return }
+        let reader = try AVAssetReader(asset: asset)
+        reader.timeRange = CMTimeRange(start: CMTime(seconds: Double(max(0, first)) / info.fps, preferredTimescale: 6000),
+                                       duration: CMTime(seconds: Double(last - first + 2) / info.fps, preferredTimescale: 6000))
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+        ])
+        output.alwaysCopiesSampleData = false
+        reader.add(output)
+        guard reader.startReading() else { throw reader.error ?? VideoReadError.unreadable }
+        defer { reader.cancelReading() }
+        var lastIndex = -1
+        while let sample = output.copyNextSampleBuffer() {
+            guard let buffer = CMSampleBufferGetImageBuffer(sample) else { continue }
+            let index = Int((CMSampleBufferGetPresentationTimeStamp(sample).seconds * info.fps).rounded())
+            guard index > lastIndex else { continue }
+            lastIndex = index
+            if wanted.contains(index) { try body(OrientedFrame(index: index, buffer: buffer, orientation: rotation.orientation)) }
+            if index >= last { break }
+        }
+        if reader.status == .failed { throw reader.error ?? VideoReadError.unreadable }
+    }
+
     /// Upright colour frame at analysis size (for Vision requests).
     nonisolated(nonsending) public func color(at index: Int) async throws -> CGImage {
         let generator = AVAssetImageGenerator(asset: asset)
@@ -113,6 +147,15 @@ private enum Rotation: Sendable {
     }
 
     var swapsAxes: Bool { self == .clockwise90 || self == .clockwise270 }
+
+    var orientation: CGImagePropertyOrientation {
+        switch self {
+        case .none: .up
+        case .clockwise90: .right
+        case .upsideDown: .down
+        case .clockwise270: .left
+        }
+    }
 
     var vImageConstant: UInt8 {
         switch self {

@@ -15,6 +15,14 @@ import Testing
         #expect(abs((m.stickingPoint?.heightAboveTurnMeters ?? 0) - 0.14) <= 0.02)
     }
 
+    /// The body is shown at the moment of the sticking point, so it has to say when that was.
+    @Test func stickingPointKnowsItsFrame() {
+        let signal = TrajectoryCleaner.signal(from: Fixture.load("bench-6742"))
+        let rep = reps("bench-6742")[0]
+        let frame = RepMetrics.measure(rep, in: signal, lift: .bench).stickingPoint?.frameIndex
+        #expect(frame.map { (rep.pauseEnd...rep.end).contains($0) } == true)
+    }
+
     /// Ten reps confirmed by the owner; every concentric phase lasts about a second.
     @Test func fixture6765VelocityDropsAcrossTheSet() {
         let set = measureSet("bench-6765")

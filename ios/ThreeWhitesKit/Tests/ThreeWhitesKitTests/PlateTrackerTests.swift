@@ -49,4 +49,12 @@ import Testing
         #expect(!afterwards.isEmpty)
         #expect(afterwards.allSatisfy { $0 < 3 })
     }
+
+    /// In a deadlift the bar rolls in the hands, so the lettering turns while the plate rises.
+    @Test func followsAPlateThatTurnsWhileItRises() throws {
+        let (frames, truth) = SyntheticFrames.spinningDisk()
+        let t = try PlateTracker.track(source: ArrayFrameSource(frames: frames), seed: PlateSeed(frameIndex: 0, center: truth[0], radius: 85))
+        let errors = zip(t.points, truth).map { point, center in point.map { hypot($0.x - center.x, $0.y - center.y) } ?? .infinity }
+        #expect(errors.allSatisfy { $0 < 2 })
+    }
 }

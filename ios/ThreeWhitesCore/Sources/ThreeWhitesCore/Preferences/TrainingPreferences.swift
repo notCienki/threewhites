@@ -49,6 +49,7 @@ public final class TrainingPreferences {
         static let capture = "training.capture"
         static let appearance = "app.appearance"
         static let filmingGuide = "camera.filmingGuideSeen"
-        static func plateRadius(_ lift: Lift) -> String { "training.plateRadius.\(lift.rawValue)" }
+        /// Version 2: sizes remembered before the plate fitter found the outer rim were often the lettering ring.
+        static func plateRadius(_ lift: Lift) -> String { "training.plateRadius.v2.\(lift.rawValue)" }
     }
 }

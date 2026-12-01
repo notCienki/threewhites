@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreVideo
 import Testing
 @testable import ThreeWhitesKit
 
@@ -58,6 +59,24 @@ import Testing
         let url = try await TestVideo.make(size: CGSize(width: 1080, height: 1920), fps: 30, seconds: 0.5, portrait: false) { _, _ in }
         let image = try await VideoFrameReader(url: url).color(at: 5)
         #expect(image.width == 540)
+    }
+}
+
+@Suite struct OrientedFrameTests {
+    @Test func onlyTheRequestedFramesArePassed() async throws {
+        let url = try await TestVideo.make(size: CGSize(width: 1080, height: 1920), fps: 60, seconds: 1, portrait: false) { _, _ in }
+        var indices: [Int] = []
+        try await VideoFrameReader(url: url).readOriented(frames: [40, 3, 10, 11]) { indices.append($0.index) }
+        #expect(indices == [3, 10, 11, 40])
+    }
+
+    @Test func rotatedVideoCarriesItsOrientation() async throws {
+        let url = try await TestVideo.make(size: CGSize(width: 1920, height: 1080), fps: 30, seconds: 0.5, portrait: true) { _, _ in }
+        var frames: [OrientedFrame] = []
+        try await VideoFrameReader(url: url).readOriented(frames: [2]) { frames.append($0) }
+        let frame = try #require(frames.first)
+        #expect(frame.orientation == .right)
+        #expect(CVPixelBufferGetWidth(frame.buffer) > CVPixelBufferGetHeight(frame.buffer))
     }
 }
 
