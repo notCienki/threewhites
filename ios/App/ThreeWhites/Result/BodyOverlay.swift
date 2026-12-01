@@ -41,13 +41,13 @@ enum BodyOverlay {
             }
             let arc = arc(from: a, to: b, at: vertex, radius: radius)
             context.stroke(arc, with: halo, style: StrokeStyle(lineWidth: 5, lineCap: .round, dash: angle.dash))
-            context.stroke(arc, with: .color(.white), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: angle.dash))
+            context.stroke(arc, with: .color(angle.videoColor), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: angle.dash))
 
             let text = context.resolve(Text("\(angle.title) \(AngleFormat.degrees(degrees))")
                 .font(.system(size: 13, weight: .semibold).width(.condensed).monospacedDigit())
                 .foregroundStyle(.white))
             let textSize = text.measure(in: size)
-            let boxSize = CGSize(width: textSize.width + 14, height: textSize.height + 6)
+            let boxSize = CGSize(width: textSize.width + 26, height: textSize.height + 6)
             // On the line that halves the angle, so the label stays with its joint: outside a joint's angle,
             // but inside the torso's lean, which would otherwise land by the shins.
             let halving = CGPoint(x: unit(a - vertex).x + unit(b - vertex).x, y: unit(a - vertex).y + unit(b - vertex).y)
@@ -64,7 +64,8 @@ enum BodyOverlay {
             box.origin.y = min(max(box.minY, bounds.minY), bounds.maxY - box.height)
             placed.append(box)
             context.fill(Path(roundedRect: box, cornerRadius: box.height / 2), with: .color(.black.opacity(0.6)))
-            context.draw(text, at: CGPoint(x: box.midX, y: box.midY))
+            context.fill(Path(ellipseIn: CGRect(x: box.minX + 8, y: box.midY - 3.5, width: 7, height: 7)), with: .color(angle.videoColor))
+            context.draw(text, at: CGPoint(x: box.minX + 19 + textSize.width / 2, y: box.midY))
         }
     }
 
